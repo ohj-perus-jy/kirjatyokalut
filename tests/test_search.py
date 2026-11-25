@@ -38,7 +38,7 @@ def open_search(browser, url, query, viewport=(1600, 900), color_scheme=None):
     # Ikkuna kohdistaa kentän vasta avauduttuaan; sitä ennen kirjoitus hukkuu.
     page.wait_for_function(f"{SHADOW}.activeElement?.tagName === 'INPUT'")
     page.keyboard.type(query)
-    page.wait_for_function(f"{SHADOW}.querySelectorAll('.h li').length > 0")
+    page.wait_for_function(f"{SHADOW}.querySelectorAll('.f li').length > 0")
     return page, errors
 
 
@@ -65,10 +65,10 @@ def test_the_stylesheet_is_attached_and_the_text_is_page_sized(browser, base_url
     nav = font_size(page, ".md-nav__link", root="document")
     assert body > 16 and nav > 15  # rem on 22 px, ei 20 px
 
-    assert font_size(page, ".x") >= body       # tuloksen otsikko
-    assert font_size(page, ".s input") >= body  # hakukenttä
+    assert font_size(page, ".v") >= body       # tuloksen otsikko
+    assert font_size(page, ".c input") >= body  # hakukenttä
     assert font_size(page, ".p") >= nav         # ote
-    assert font_size(page, ".n") >= 0.9 * nav   # polku
+    assert font_size(page, ".l") >= 0.9 * nav   # polku
     assert errors == []
     page.close()
 
@@ -95,9 +95,9 @@ def test_the_window_stands_out_from_the_page(browser, base_url, scheme, page_sch
     style = page.evaluate(f"""() => {{
         const root = {SHADOW}
         const css = (s, pseudo) => getComputedStyle(root.querySelector(s), pseudo)
-        return {{window: css('.e').backgroundColor, border: css('.e').borderColor,
-                 veil: css('.l').backgroundColor, code: css('.p code').backgroundColor,
-                 selected: css('.o.B', '::before').backgroundColor,
+        return {{window: css('.n').backgroundColor, border: css('.n').borderColor,
+                 veil: css('.s').backgroundColor, code: css('.p code').backgroundColor,
+                 selected: css('.i.B', '::before').backgroundColor,
                  page: getComputedStyle(document.body).backgroundColor}}
     }}""")
     window, page_bg = rgba(style["window"]), rgba(style["page"])
@@ -122,10 +122,10 @@ def test_the_filter_panel_and_its_button_are_gone(browser, base_url):
     suodatinpaneelia ei näy vaikka sen tila olisi avoin."""
     page, errors = open_search(browser, base_url, "maailma")
     buttons = page.evaluate(
-        f"[...{SHADOW}.querySelectorAll('.w button')]"
+        f"[...{SHADOW}.querySelectorAll('.k button')]"
         ".map(b => [b.className, b.getClientRects().length > 0])")
-    assert buttons == [["a", True], ["a", False], ["a jyu-close", True]]
-    assert not is_shown(page, ".t")
+    assert buttons == [["e", True], ["e", False], ["e jyu-close", True]]
+    assert not is_shown(page, ".o")
     assert errors == []
     page.close()
 
@@ -140,28 +140,28 @@ def test_the_close_button_closes_the_window(browser, base_url, viewport):
     page, errors = open_search(browser, base_url, "maailma", viewport)
     # Ikkuna aukeaa skaalaten (transition); mitat vasta sen päätyttyä.
     page.wait_for_function(
-        f"getComputedStyle({SHADOW}.querySelector('.e')).transform === 'none'")
+        f"getComputedStyle({SHADOW}.querySelector('.n')).transform === 'none'")
     window, button = page.evaluate(
-        f"['.e', '.jyu-close'].map(s => {SHADOW}.querySelector(s).getBoundingClientRect().toJSON())")
+        f"['.n', '.jyu-close'].map(s => {SHADOW}.querySelector(s).getBoundingClientRect().toJSON())")
     if viewport[0] <= 740:
         width, height = viewport
         assert 12 <= window["left"] <= 24 and 12 <= window["top"] <= 24
         assert window["right"] == width - window["left"]
         assert window["bottom"] == height - window["top"]
         radius = page.evaluate(
-            f"parseFloat(getComputedStyle({SHADOW}.querySelector('.e')).borderRadius)")
+            f"parseFloat(getComputedStyle({SHADOW}.querySelector('.n')).borderRadius)")
         assert radius >= 8
     assert button["right"] > window["right"] - 20
     assert button["top"] < window["top"] + 20
     assert page.evaluate(f"{SHADOW}.querySelector('.jyu-close').ariaLabel") == "Sulje haku"
 
     page.evaluate(f"{SHADOW}.querySelector('.jyu-close').click()")
-    page.wait_for_function(f"{SHADOW}.querySelector('.e').classList.contains('d')")
+    page.wait_for_function(f"{SHADOW}.querySelector('.n').classList.contains('g')")
     page.wait_for_function(f"{SHADOW}.activeElement === null")
 
     page.click("label[for=__search]" if viewport[0] <= 740 else ".md-search__button")
     page.wait_for_function(f"{SHADOW}.activeElement?.tagName === 'INPUT'")
-    assert not page.evaluate(f"{SHADOW}.querySelector('.e').classList.contains('d')")
+    assert not page.evaluate(f"{SHADOW}.querySelector('.n').classList.contains('g')")
     assert page.evaluate(f"{SHADOW}.querySelectorAll('.jyu-close').length") == 1
     assert errors == []
     page.close()
@@ -172,7 +172,7 @@ def test_the_field_placeholder_is_finnish(browser, base_url):
     Vaihto pysyy, kun ikkuna piirretään tuloksineen uudelleen ja kun se
     suljetaan ja avataan uudestaan."""
     page, errors = open_search(browser, base_url, "maailma")
-    placeholder = f"{SHADOW}.querySelector('.s input').placeholder"
+    placeholder = f"{SHADOW}.querySelector('.c input').placeholder"
     assert page.evaluate(placeholder) == "Hae"
 
     page.keyboard.press("Escape")
@@ -235,7 +235,7 @@ def test_arrow_keys_leave_only_the_selected_result_highlighted(browser, base_url
     korostus hyppisi rivien mukana. Nuolinäppäin sammuttaa hiiren korostuksen,
     ja hiiren liike palauttaa sen."""
     page, errors = open_search(browser, base_url, "a")
-    results = f"[...{SHADOW}.querySelectorAll('.h .o')]"
+    results = f"[...{SHADOW}.querySelectorAll('.f .i')]"
     assert page.evaluate(f"{results}.length") >= 3
     highlighted = (
         f"{results}.map((a, i) => [i, getComputedStyle(a, '::before').opacity])"
