@@ -184,6 +184,65 @@ def test_show_texts_lists_the_units_and_estimates_the_cost(store, monkeypatch):
     assert lines[-1].startswith("\n") and f"{total} merkkiä" in lines[-1]
 
 
+@pytest.fixture
+def key_file(tmp_path, monkeypatch):
+    """Avaintiedosto väliaikaishakemistossa ja ympäristö ilman avainta, jotta
+    testi ei lue ajajan oikeaa avainta."""
+    file = tmp_path / "azure-speech.env"
+    monkeypatch.setattr(puhe, "KEY_FILE", file)
+    monkeypatch.delenv("AZURE_SPEECH_KEY", raising=False)
+    monkeypatch.delenv("AZURE_SPEECH_REGION", raising=False)
+    return file
+
+
+@pytest.fixture
+def requests(monkeypatch):
+    """Puhepalvelun tilalla kirjaus: -> lähetetyt pyynnöt."""
+    import io
+
+    sent = []
+
+    def answer(request, timeout):
+        sent.append(request)
+        return io.BytesIO(b"mp3")
+
+    monkeypatch.setattr(puhe.urllib.request, "urlopen", answer)
+    return sent
+
+
+def test_the_key_and_region_come_from_the_key_file(key_file, requests):
+    """Ilman ympäristömuuttujia avain ja alue luetaan avaintiedostosta.
+    Rivi saa olla myös shellin muodossa: export ja lainausmerkit."""
+    key_file.write_text('# Azure Speech\n\nAZURE_SPEECH_KEY=tiedostosta\n'
+                        'export AZURE_SPEECH_REGION="northeurope"\n', encoding="utf-8")
+    assert puhe.azure("<speak/>") == b"mp3"
+    [request] = requests
+    assert request.get_header("Ocp-apim-subscription-key") == "tiedostosta"
+    assert request.full_url.startswith("https://northeurope.tts.speech.microsoft.com/")
+
+
+def test_an_environment_variable_wins_over_the_key_file(key_file, requests, monkeypatch):
+    """Ympäristömuuttuja ohittaa tiedoston muuttuja kerrallaan, joten kontissa
+    tai yhdellä ajolla voi käyttää toista avainta."""
+    key_file.write_text("AZURE_SPEECH_KEY=tiedostosta\nAZURE_SPEECH_REGION=northeurope\n",
+                        encoding="utf-8")
+    monkeypatch.setenv("AZURE_SPEECH_KEY", "ymparistosta")
+    puhe.azure("<speak/>")
+    [request] = requests
+    assert request.get_header("Ocp-apim-subscription-key") == "ymparistosta"
+    assert request.full_url.startswith("https://northeurope.tts.speech.microsoft.com/")
+
+
+def test_without_a_key_the_message_names_the_key_file(key_file, requests):
+    """Avain ei ole tiedostossa eikä ympäristössä: ohje kertoo molemmat
+    paikat, eikä pyyntöä lähetetä."""
+    with pytest.raises(SystemExit) as stopped:
+        puhe.azure("<speak/>")
+    assert str(key_file) in str(stopped.value)
+    assert "AZURE_SPEECH_KEY" in str(stopped.value)
+    assert not requests
+
+
 def test_a_refused_request_ends_the_run_without_claiming_the_clips_are_done(
         store, monkeypatch, capsys):
     """Puhepalvelun virhe (esim. 401 vanhentuneesta avaimesta) päättää ajon

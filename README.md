@@ -225,14 +225,25 @@ git config submodule.recurse true
 mitään sivua ei lueta, kaiutinta ei näy, eikä Azurea tai äänivarastoa
 tarvita.  Käyttöönotto:
 
-1. Luo Azure-portaalissa Speech-resurssi ja vie sen avain ja alue (sivulta
-   *Keys and Endpoint*) ympäristömuuttujiin. Niitä tarvitsee vain se, joka
-   tekee leikkeitä; käännös ja julkaisu eivät.
+1. Luo Azure-portaalissa Speech-resurssi ja kirjoita sen avain ja alue
+   (sivulta *Keys and Endpoint*) tiedostoon
+   `~/.config/secrets/azure-speech.env`, jonka vain sinä voit lukea. Niitä
+   tarvitsee vain se, joka tekee leikkeitä; käännös ja julkaisu eivät.
 
    ```bash
-   export AZURE_SPEECH_KEY=...
-   export AZURE_SPEECH_REGION=...     # resurssin alue, esim. westeurope
+   mkdir -p ~/.config/secrets && chmod 700 ~/.config/secrets
+   cat > ~/.config/secrets/azure-speech.env <<'EOF'
+   AZURE_SPEECH_KEY=...
+   # resurssin alue, esim. westeurope
+   AZURE_SPEECH_REGION=...
+   EOF
+   chmod 600 ~/.config/secrets/azure-speech.env
    ```
+
+   Älä vie avainta `export`-rivillä `.bashrc`:hen: sieltä se periytyy
+   jokaiselle shellistä käynnistetylle ohjelmalle. Samannimiset
+   ympäristömuuttujat kuitenkin ohittavat tiedoston, joten yhdelle ajolle
+   voi antaa toisen avaimen: `AZURE_SPEECH_KEY=... ./zensical/run.sh puhe`.
 
 2. Luo äänivarastolle GitHubiin tyhjä **julkinen** repo, esim.
    `ohj-perus-jy/<kirja>-puhe`. Yksityistä repoa julkaisu ei näe.

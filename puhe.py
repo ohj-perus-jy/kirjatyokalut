@@ -19,9 +19,11 @@ vaiheesta tulee samanlainen leike samaan varastoon. Luettava teksti on
 convert.py:n walkthrough_speech: sama, josta käännös laskee vaiheen leikkeen
 (walkthrough_audio).
 
-Avain ja alue ympäristömuuttujista AZURE_SPEECH_KEY ja AZURE_SPEECH_REGION
-(Azure-portaalissa Speech-resurssin Keys and Endpoint -sivulta). Avainta ei
-tallenneta mihinkään.
+Avain ja alue (Azure-portaalissa Speech-resurssin Keys and Endpoint -sivulta)
+luetaan avaintiedostosta KEY_FILE, jonka rivit ovat AZURE_SPEECH_KEY=... ja
+AZURE_SPEECH_REGION=... Samannimiset ympäristömuuttujat ohittavat tiedoston.
+Tiedosto on kotihakemistossa, ei kirjan repossa, eikä avainta tallenneta
+muualle.
 """
 
 import argparse
@@ -46,13 +48,37 @@ PRICE_PER_MILLION = 15
 BYTES_PER_CHARACTER = 475
 
 
+# Avaintiedosto on vain käyttäjän luettavissa (chmod 600). Shellin
+# käynnistystiedostossa avain periytyisi jokaiselle prosessille; täältä sen
+# lukee vain tämä ohjelma.
+KEY_FILE = Path.home() / ".config" / "secrets" / "azure-speech.env"
+
+
+def key_file_values() -> dict[str, str]:
+    """Avaintiedoston rivit NIMI=arvo; myös shellin muoto export NIMI="arvo".
+    Tyhjä, jos tiedostoa ei ole tai sitä ei voi lukea."""
+    try:
+        lines = KEY_FILE.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return {}
+    values = {}
+    for line in lines:
+        name, separator, value = line.strip().removeprefix("export ").partition("=")
+        if separator and not name.startswith("#"):
+            values[name.strip()] = value.strip().strip("\"'")
+    return values
+
+
 def azure(document: str) -> bytes:
     """SSML-dokumentti Azure Speechin REST-rajapinnalla MP3:ksi."""
-    key = os.environ.get("AZURE_SPEECH_KEY")
-    region = os.environ.get("AZURE_SPEECH_REGION")
+    stored = key_file_values()
+    key = os.environ.get("AZURE_SPEECH_KEY") or stored.get("AZURE_SPEECH_KEY")
+    region = os.environ.get("AZURE_SPEECH_REGION") or stored.get("AZURE_SPEECH_REGION")
     if not key or not region:
-        raise SystemExit("aseta ympäristömuuttujat AZURE_SPEECH_KEY ja AZURE_SPEECH_REGION "
-                         "(Azure-portaali: Speech-resurssi, Keys and Endpoint)")
+        raise SystemExit(
+            f"Azure Speechin avain tai alue puuttuu. Kirjoita tiedostoon {KEY_FILE} rivit\n"
+            "AZURE_SPEECH_KEY=... ja AZURE_SPEECH_REGION=... (Azure-portaali: Speech-resurssi,\n"
+            "Keys and Endpoint) tai aseta samannimiset ympäristömuuttujat.")
     request = urllib.request.Request(
         f"https://{region}.tts.speech.microsoft.com/cognitiveservices/v1",
         data=document.encode("utf-8"),
