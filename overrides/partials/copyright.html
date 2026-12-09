@@ -1,7 +1,8 @@
 {#-
   Kopio teeman partials/copyright.html:stä (zensical 0.0.59), johon on lisätty
   alatunnisteen oikeaan reunaan muokkauslinkki ja ongelmailmoitus kuten
-  mdBookissa sekä sivun muutoshistoria (merkitty kohta alempana). Jos Zensical muuttaa
+  mdBookissa sekä sivun muutoshistoria ja tekijätietojen perään linkki
+  saavutettavuusselosteeseen (merkityt kohdat alempana). Jos Zensical muuttaa
   alatunnistettaan, tämä on päivitettävä käsin; tests/test_overrides.py kertoo
   muutoksesta.
 
@@ -16,6 +17,14 @@
     <div class="md-copyright__highlight">
       {{ config.copyright }}
     </div>
+  {% endif %}
+  {#- LISÄYS: saavutettavuusseloste. Kirja nimeää selostesivunsa (kirjan
+      mkdocs.yml: extra.accessibility, sivun polku sivustolla); ilman sitä
+      linkkiä ei ole. url-suodin tekee polusta suhteellisen, joten linkki
+      toimii myös /dev/-esikatselussa. -#}
+  {% if config.extra.accessibility %}
+    <a href="{{ config.extra.accessibility | url }}" class="jyu-accessibility">Saavutettavuusseloste</a>
+    {% if not config.extra.generator == false %}&middot;{% endif %}
   {% endif %}
   {% if not config.extra.generator == false %}
     Made with

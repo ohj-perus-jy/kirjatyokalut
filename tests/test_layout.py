@@ -479,6 +479,18 @@ def test_footer_links_lead_to_the_page_on_github(page):
         f"{REPO}/issues/new?template=ilmoita-ongelmasta.yml&url=osa1/01-hei.md"]
 
 
+def test_the_footer_links_to_the_accessibility_statement(page, chapter_url):
+    """Laki vaatii saavutettavuusselosteen, ja sen pitää löytyä joka sivulta.
+    Kirja nimeää selostesivunsa (mkdocs.yml: extra.accessibility), ja linkki
+    tulee alatunnisteen tekijätietojen perään suhteellisena, jotta se toimii
+    myös /dev/-esikatselussa. Oikean reunan kolme linkkiä pysyvät ennallaan."""
+    link = page.locator(".md-copyright a.jyu-accessibility")
+    assert link.inner_text().strip() == "Saavutettavuusseloste"
+    assert link.get_attribute("href") == "../../tentti/"
+    assert link.evaluate("link => link.href") == chapter_url.replace("osa1/01-hei/", "tentti/")
+    assert page.locator(FOOTER_LINKS).count() == 3
+
+
 @pytest.mark.parametrize("width", [360, 390])
 def test_footer_links_fit_on_one_row_on_a_phone(browser, chapter_url, width):
     """Linkit ovat samalla rivillä kapeimmallakin yleisellä puhelimella (360 px).
