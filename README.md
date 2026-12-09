@@ -39,7 +39,7 @@ kirjoittamalla merkinnän `src/`:ään. Toteutus-sarakkeen funktiot ovat
 | `<walkthrough scenes>`, `<step scene>` | vaiheittainen ohje: animoitu kohtaus askel kerrallaan, halutessa ääneen luettuna (`<walkthrough scenes audio>`, leikkeet äänivarastossa, `puhe.py`) | `convert_walkthroughs`, walkthrough.js/css |
 | `<animation scenes scene>` | yksittäinen animaatio tavallisella sivulla; tahti `data-wait`, `data-type` | `convert_animations` |
 | `<asciinema>` | terminaalinauhoitus soittimessa; soitin ladataan vain sivuille, joilla on nauhoitus | asciinema.js |
-| ` ```mermaid `, ` ```bob `, ` ```plantuml ` | mermaid-kaavio (mm. UML-luokkakaavio) ja ascii-kaavio upotettuna SVG:nä, jonka värit seuraavat teemaa; plantuml-luokkakaavio kuvana (vanha tapa, korvataan mermaidilla); kaaviot kirjan `cache/`:ssa | `convert_mermaid`, `mermaid/render.mjs`, `convert_svgbob`, `convert_plantuml`, diagrams.css |
+| ` ```mermaid `, ` ```bob `, ` ```plantuml ` | mermaid-kaavio (mm. UML-luokkakaavio) ja ascii-kaavio upotettuna SVG:nä, jonka värit seuraavat teemaa; plantuml-luokkakaavio kuvana (vanha tapa, korvataan mermaidilla); kaaviot kirjan `cache/`:ssa. Mermaid-kaavion tekstivastine kirjoitetaan lähteeseen rivillä `accDescr: kuvaus` (tai `accDescr { … }`, otsikko `accTitle:`): ruudunlukija ja ääneenluku lukevat sen ("Kaavio: …"), eikä kuvauksen muutos piirrä kaaviota uudelleen | `convert_mermaid`, `mermaid_description`, `mermaid/render.mjs`, `convert_svgbob`, `convert_plantuml`, diagrams.css |
 | `<i class="bi …">`, `<i class="fa …">` | kuvake teeman glyfinä; valikkopolun nuoli merkkinä › | `convert_icons`, `icons/`, icons.css |
 | `[teksti](#käyttö)` | ankkuri ilman ääkkösiä, sama muoto kuin teeman otsikkotunnuksissa | `convert_anchors` |
 
@@ -75,9 +75,9 @@ Kielet: `csharp`, `java`, `javascript` (korostetut rivit: `csharp`, `java`, `jso
 | Vaalea ja tumma teema käyttöjärjestelmän mukaan, vaihdin yläpalkissa; napin vaihto häivyttäen (näkymäsiirtymä, ei liikkeen vähennyksellä). Värit (muste-aksentti, lämpimään taittuvat neutraalit, hiusviivat) ja liikkeen käyrä ja kestot yhdessä tiedostossa | mkdocs-pohja.yml, theme.js, layout.css, paletti.css |
 | Haku; hakuikkunan teksti leipätekstin portaissa, kentän paikkamerkki "Hae", sulkunappi kenttärivin päässä (puhelimella ikkuna täyttää ruudun kapeaa reunusta vaille eikä Escapea tai kunnollista taustaa ole) | search.js/css |
 | Tulosta: koko kirja yhdeksi PDF:ksi | `build_print_page`, print.js/css |
-| Alatunniste: edellinen/seuraava, tekijät ja lisenssi, "Muokkaa", "Muutoshistoria", "Ilmoita ongelma" | copyright.html |
+| Alatunniste: edellinen/seuraava, tekijät ja lisenssi, "Muokkaa", "Muutoshistoria", "Ilmoita ongelma"; linkki saavutettavuusselosteeseen, kun kirja nimeää selostesivunsa (kirjan `mkdocs.yml`: `extra.accessibility: saavutettavuus/`) | copyright.html |
 | Alaviitteet ja `title`-attribuutit tooltipeinä | mkdocs-pohja.yml, typography.css |
-| Koko sivun ääneenluku (`kirja.toml`: `[puhe] sivut`): kaiutin yläpalkissa, soitinpalkki (nopeus 1–2×, jää muistiin), luettava kappale korostettuna; koodista, taulukosta ja kaaviosta vain ilmoitus, välilehdistä lukijan valitsema | `speech_units`, `mark_speech`, puhe.js/css, header.html, `puhe.py` |
+| Koko sivun ääneenluku (`kirja.toml`: `[puhe] sivut`): kaiutin yläpalkissa, soitinpalkki (nopeus 1–2×, jää muistiin), luettava kappale korostettuna; koodista, taulukosta ja kuvaamattomasta kaaviosta vain ilmoitus, kuvatusta kaaviosta kuvaus, välilehdistä lukijan valitsema | `speech_units`, `mark_speech`, puhe.js/css, header.html, `puhe.py` |
 | Kuvan klikkaus avaa sen täysikokoisena (`kirja.toml`: `kuvasuurennus`, kokeilussa ohj2:ssa); kuvan saa pois merkinnällä `{ .off-glb }`. Mermaid-kaavio avautuu 1,5-kertaisena teeman väreissä. Vaiheittaisessa ohjeessa vaiheen kuvat ovat oma galleriansa, ja animaation varakuva ei avaudu. Kirjasto (GLightbox 3.3.1) on sivuston oma, ei unpkg.comista, joten suurennus toimii ilman verkkoa | `build_base`, `mermaid_zoom`, Zensicalin GLightbox, glightbox.min.js/css, diagrams.css, walkthrough.js |
 | Taulukoiden, koodin ja nappirivin tyyli | tables.css, code.css, codebuttons.css |
 

@@ -356,6 +356,13 @@ MERMAID_EMPTY_SECTION = 8
 MERMAID_WIDTH_VAR = "--jyu-mermaid-width"
 MERMAID_ZOOM = 2
 MERMAID_ROOT_RE = re.compile(r"<svg\b")
+# Kaavion tekstivastine (WCAG 1.1.1) mermaidin omalla merkinnällä: rivi
+# "accTitle: otsikko", rivi "accDescr: kuvaus" tai monirivinen
+# "accDescr { … }". Ks. mermaid_description.
+MERMAID_ACC_RE = re.compile(
+    r"^[ \t]*acc(?P<kind>Title|Descr)[ \t]*:[ \t]*(?P<text>.*)\n", re.MULTILINE)
+MERMAID_ACC_BLOCK_RE = re.compile(
+    r"^[ \t]*acc(?P<kind>Descr)[ \t]*\{(?P<text>[^}]*)\}[ \t]*\n", re.MULTILINE)
 MERMAID_VIEWBOX_RE = re.compile(r'\bviewBox="[-\d.]+ [-\d.]+ (?P<width>[\d.]+) [\d.]+"')
 
 # Tehtäväkortit: mdBookin omat elementit <task>, <task-title num="">, <points>,
@@ -1328,6 +1335,27 @@ def mermaid_hide_empty(body: str) -> str:
     return body
 
 
+def mermaid_description(source: str) -> tuple[str, str]:
+    """Kaavion lähde -> (lähde ilman kuvausrivejä, kuvaus). Ks. MERMAID_ACC_RE.
+
+    Rivit otetaan pois ennen piirtämistä: piirtäjän ei tarvitse tuntea
+    merkintää, ja kaavion nimi (lähteen tiiviste) pysyy, joten kuvauksen
+    lisääminen tai muokkaus ei piirrä kaaviota uudelleen. Otsikko ja kuvaus
+    yhdistetään yhdeksi tekstiksi; tyhjä, jos kumpaakaan ei ole.
+    """
+    parts: dict[str, str] = {}
+
+    def take(match: re.Match) -> str:
+        parts[match["kind"]] = " ".join(match["text"].split())
+        return ""
+
+    source = MERMAID_ACC_RE.sub(take, MERMAID_ACC_BLOCK_RE.sub(take, source))
+    title, description = parts.get("Title", ""), parts.get("Descr", "")
+    if title and description:
+        return source, f"{title.rstrip('.')}. {description}"
+    return source, title or description
+
+
 def mermaid_zoom(svg: str, name: str) -> str:
     """Kaavio linkiksi, jonka klikkaus avaa sen suurennettuna.
 
@@ -1350,7 +1378,11 @@ def mermaid_zoom(svg: str, name: str) -> str:
 def convert_mermaid(text: str) -> tuple[str, int, set[str]]:
     """```mermaid-aidat upotetuiksi SVG-kaavioiksi. -> (teksti, kaavioita, nimet).
 
-    Kuten convert_svgbob: convert_divsin jälkeen, tyhjät rivit pois.
+    Kuten convert_svgbob: convert_divsin jälkeen, tyhjät rivit pois. Kuvattu
+    kaavio (mermaid_description) on kuva, jonka nimi kuvaus on: ruudunlukija
+    lukee sen kaavion tekstinpalasten sijaan, suurennuslinkki saa siitä
+    nimensä kuten linkitetty kuva alt-tekstistä, ja ääneenluku lukee sen
+    (SpeechParser.html).
     """
     lines = text.split("\n")
     out: list[str] = []
@@ -1371,8 +1403,8 @@ def convert_mermaid(text: str) -> tuple[str, int, set[str]]:
             number += 1
             continue
         indent = match["indent"]
-        source = "\n".join(line.removeprefix(indent)
-                           for line in lines[number + 1:end]) + "\n"
+        source, description = mermaid_description(
+            "\n".join(line.removeprefix(indent) for line in lines[number + 1:end]) + "\n")
         svg = mermaid_svg(source)
         if svg is None:
             out.extend(lines[number:end + 1])
@@ -1380,6 +1412,9 @@ def convert_mermaid(text: str) -> tuple[str, int, set[str]]:
             used.add(mermaid_name(source))
             diagrams += 1
             svg = prefix_svg_ids(mermaid_clean(svg), f"mm{diagrams}")
+            if description:
+                label = escape(description, quote=True)
+                svg = MERMAID_ROOT_RE.sub(f'<svg role="img" aria-label="{label}"', svg, count=1)
             if IMAGE_ZOOM:
                 svg = mermaid_zoom(svg, f"mm{diagrams}-kaavio")
             size = MERMAID_VIEWBOX_RE.search(svg)
@@ -2237,6 +2272,8 @@ SPEECH_TAG_RE = re.compile(
 SPEECH_COMMENT_RE = re.compile(r"^ {0,3}<!--")
 SPEECH_MARKDOWN_ATTR_RE = re.compile(r'\bmarkdown(?:=["\']?(?P<mode>\w+))?')
 SPEECH_CLASS_RE = re.compile(r'\bclass="(?P<names>[^"]*)"')
+# Kuvatun kaavion kuvaus SVG:n juuressa (convert_mermaid).
+SPEECH_DIAGRAM_RE = re.compile(r'<svg\b[^>]*\saria-label="(?P<text>[^"]*)"')
 SPEECH_IMAGE_RE = re.compile(
     r"\[?!\[(?P<alt>[^\]]*)\]\([^)]*\)(?:\]\([^)]*\))?(?:\{[^}]*\})?"
     r"|<img\b(?P<attrs>[^>]*)>")
@@ -2678,7 +2715,13 @@ class _SpeechScan:
             ("kaavio", bool(classes & {"svgbob", "jyu-mermaid"})),
             ("taulukko", name == "table"),
             ("video", name == "video")) if found), None)
-        if kind:
+        described = kind == "kaavio" and SPEECH_DIAGRAM_RE.search(
+            "\n".join(line.text for line in lines[index:end + 1]))
+        if described:
+            # Kuten kuvan alt ("Kuva: …"); speech_line purkaa HTML-koodauksen.
+            self.add(lines[index], column, "tagi", kind,
+                     speech_line(f"Kaavio: {described['text']}"))
+        elif kind:
             self.add(lines[index], column, "tagi", kind, SPEECH_NOTICES[kind])
         elif "task-head" in classes:
             self.add(lines[index], column, "tagi", "tehtava", _task_speech(text))

@@ -2126,3 +2126,72 @@ def test_build_base_adds_image_zoom_only_when_the_book_asks(monkeypatch, zoom):
     assert (config["extra_javascript"][-1] == "assets/js/glightbox.min.js") == zoom
     for path in ("assets/css/glightbox.min.css", "assets/js/glightbox.min.js"):
         assert (convert.TOOL / path).is_file()
+
+
+def describing(monkeypatch, zoom=False):
+    """Piirtäjän tilalle tynkä, joka muistaa saamansa lähteet."""
+    seen = []
+    monkeypatch.setattr(convert, "IMAGE_ZOOM", zoom)
+    monkeypatch.setattr(convert, "mermaid_svg",
+                        lambda source: seen.append(source) or '<svg viewBox="0 0 10 10">\n</svg>')
+    return seen
+
+
+def test_convert_mermaid_gives_the_diagram_its_description(monkeypatch):
+    """WCAG 1.1.1: mermaidin accDescr-rivi on kaavion tekstivastine. Se
+    otetaan lähteestä pois ennen piirtämistä, jolloin piirtäjän ei tarvitse
+    tuntea sitä eikä kuvauksen muokkaus piirrä kaaviota uudelleen (nimi on
+    lähteen tiiviste). SVG:stä tulee kuva, jonka nimi kuvaus on."""
+    seen = describing(monkeypatch)
+    converted, _, used = convert.convert_mermaid(
+        '```mermaid\nclassDiagram\n    accDescr: Valo perii luokan "Laite" & toteuttaa rajapinnan.\n'
+        "A <|-- B\n```\n")
+    assert seen == ["classDiagram\nA <|-- B\n"]
+    assert used == {convert.mermaid_name("classDiagram\nA <|-- B\n")}
+    assert ('<svg role="img" aria-label="Valo perii luokan &quot;Laite&quot; &amp;'
+            ' toteuttaa rajapinnan." viewBox="0 0 10 10">') in converted
+
+
+def test_convert_mermaid_reads_a_title_and_a_description_block(monkeypatch):
+    """Mermaidin molemmat muodot: accTitle-rivi ja monirivinen accDescr { }.
+    Otsikko ja kuvaus yhdistetään nimeksi."""
+    seen = describing(monkeypatch)
+    converted, _, _ = convert.convert_mermaid(
+        "```mermaid\nclassDiagram\naccTitle: Laitteet\naccDescr {\n    Valo perii luokan Laite\n"
+        "    ja toteuttaa rajapinnan.\n}\nA <|-- B\n```\n")
+    assert seen == ["classDiagram\nA <|-- B\n"]
+    assert ('aria-label="Laitteet. Valo perii luokan Laite ja toteuttaa rajapinnan."'
+            in converted)
+
+
+def test_convert_mermaid_keeps_the_description_on_the_zoomed_diagram(monkeypatch):
+    """Suurennuslinkin nimi tulee sen sisällöstä eli kuvasta, kuten linkitetyllä
+    kuvalla alt-tekstistä."""
+    describing(monkeypatch, zoom=True)
+    converted, _, _ = convert.convert_mermaid("```mermaid\na\naccDescr: Kuvaus.\n```\n")
+    assert '<svg id="mm1-kaavio" role="img" aria-label="Kuvaus." viewBox' in converted
+    assert "<a class=\"glightbox\" href=\"#mm1-kaavio\"" in converted
+
+
+def test_convert_mermaid_without_a_description_is_as_before(monkeypatch):
+    describing(monkeypatch)
+    converted, _, _ = convert.convert_mermaid("```mermaid\na\n```\n")
+    assert "role=" not in converted and "aria-label" not in converted
+
+
+def test_speech_reads_the_description_of_a_diagram():
+    """Kuvattu kaavio luetaan kuten kuva ("Kuva: …"); kuvaamattomasta
+    sanotaan yhä, ettei sitä lueta."""
+    described = ('<div class="jyu-mermaid" style="--jyu-mermaid-width: 10">\n'
+                 '<a class="glightbox" href="#mm1-kaavio" data-type="inline">\n'
+                 '<svg id="mm1-kaavio" role="img" aria-label="Valo perii luokan &quot;Laite&quot;'
+                 ' &amp; toteuttaa rajapinnan" viewBox="0 0 10 10">\n<text>Valo</text>\n</svg>\n'
+                 "</a>\n</div>\n")
+    plain = '<div class="jyu-mermaid">\n<svg viewBox="0 0 10 10">\n</svg>\n</div>\n'
+    units, _ = convert.speech_units(f"Alku\n\n{described}\n{plain}\nLoppu\n")
+    assert [(unit.kind, unit.text) for unit in units] == [
+        ("kappale", "Alku."),
+        ("kaavio", 'Kaavio: Valo perii luokan "Laite" & toteuttaa rajapinnan.'),
+        ("kaavio", "Kaavio, jota ei lueta ääneen."),
+        ("kappale", "Loppu."),
+    ]
