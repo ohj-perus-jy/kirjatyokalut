@@ -101,6 +101,14 @@ body[data-jyu-font="literata"] .md-content__inner {
   letter-spacing: 0;
 }
 
+/* Otsikon ¶-linkki näkyy, kun osoitin on otsikolla tai linkki on
+ * kohdistettu. Teeman väri (--md-default-fg-color--lighter, 32 %) jää alle
+ * 3:1:n; toissijaisen tekstin väri riittää (yli 4,5:1). Osoittimen alla ja
+ * kohdistettuna väri on teeman aksentti kuten ennen. */
+.md-typeset .headerlink {
+  color: var(--md-default-fg-color--light);
+}
+
 .md-typeset h2 + h3 {
   margin-top: 1em;
 }

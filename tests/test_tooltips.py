@@ -253,3 +253,39 @@ def test_a_title_that_described_stays_as_a_description(desktop):
     assert link.get_attribute("title") is None
     assert link.get_attribute("aria-description") == "Pysyvä linkki tähän otsikkoon"
     assert desktop.get_attribute(".jyu-print-button", "aria-description") is None
+
+
+@pytest.mark.parametrize("selector, text", [(RUN, "Suorita ohjelma"),
+                                            (COPY, "Kopioi leikepöydälle")])
+def test_escape_closes_the_tooltip_and_keeps_the_focus(desktop, selector, text):
+    """WCAG 1.4.13: vihjeen saa pois siirtämättä kohdistusta. Sekä tässä
+    tehdyn (ajonappi) että teeman tekemän (kopiointinappi) vihjeen. Vihje
+    palaa, kun nappiin tullaan uudestaan."""
+    desktop.focus(selector)
+    desktop.wait_for_selector(ACTIVE)
+    assert tooltip_text(desktop) == text
+    desktop.keyboard.press("Escape")
+    desktop.wait_for_selector(ACTIVE, state="detached")
+    assert desktop.evaluate(f"document.activeElement.matches('{selector}')")
+    desktop.wait_for_timeout(400)
+    assert desktop.locator(ACTIVE).count() == 0
+    desktop.evaluate("document.activeElement.blur()")
+    # Teema sulkee vihjeensä viiveellä (250 ms); heti palaava kohdistus ei
+    # ehtisi sulkea sitä, eikä se silloin aukeaisi uudestaan.
+    desktop.wait_for_timeout(600)
+    desktop.focus(selector)
+    desktop.wait_for_selector(ACTIVE)
+    assert tooltip_text(desktop) == text
+
+
+def test_the_pointer_can_move_onto_the_tooltip(desktop):
+    """WCAG 1.4.13: osoittimen voi viedä vihjeen päälle sen sulkeutumatta
+    (suurennuslasin käyttäjä lukee vihjeen osissa)."""
+    desktop.hover(RUN)
+    desktop.wait_for_selector(ACTIVE)
+    tip = desktop.locator(f"{ACTIVE} .md-tooltip2__inner").bounding_box()
+    desktop.mouse.move(tip["x"] + tip["width"] / 2, tip["y"] + tip["height"] / 2, steps=4)
+    desktop.wait_for_timeout(600)
+    assert tooltip_text(desktop) == "Suorita ohjelma"
+    desktop.mouse.move(0, 0)
+    desktop.wait_for_selector(ACTIVE, state="detached")

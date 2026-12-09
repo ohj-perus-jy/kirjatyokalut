@@ -48,6 +48,14 @@
   font-size: calc(0.7rem * var(--jyu-text-base, 1));
 }
 
+/* Kentän paikkamerkki on Zensicalissa kiinteä harmaa (#757575), joka jää
+ * tumman teeman ikkunaa vasten alle 4,5:1:n. Toissijaisen tekstin väri
+ * seuraa teemaa. */
+:host .c input::placeholder {
+  color: var(--md-default-fg-color--light);
+  opacity: 1;
+}
+
 :host .u,
 :host .l {
   font-size: 0.64rem;

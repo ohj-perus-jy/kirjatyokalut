@@ -533,3 +533,18 @@ def test_the_fonts_are_requested_before_the_list_opens(browser, base_url):
         # Selain jättää yksisanaisen perheen (Literata) ilman lainausmerkkejä.
         assert any(family in font for font in requested)
     assert errors == []
+
+
+def test_the_focused_font_has_a_ring_from_the_keyboard(browser, base_url):
+    """WCAG 2.4.7: näppäimistöllä kohdistettu kirjasin erottuu renkaalla;
+    pelkkä 5 %:n taustasävy ei näy. Hiirellä kohdistus seuraa osoitinta, ja
+    silloin sävy riittää (osoitin näyttää paikan)."""
+    page, errors = open_page(browser, base_url)
+    page.focus(".jyu-font__button")
+    page.keyboard.press("ArrowDown")
+    outline = page.evaluate(
+        "(() => { const s = getComputedStyle(document.activeElement);"
+        " return [s.outlineStyle, parseFloat(s.outlineWidth)]; })()")
+    assert page.evaluate("document.activeElement.classList.contains('jyu-font__item')")
+    assert outline[0] == "solid" and outline[1] >= 2
+    assert errors == []

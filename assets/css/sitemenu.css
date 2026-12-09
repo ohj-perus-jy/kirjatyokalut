@@ -138,6 +138,13 @@
   outline: none;
 }
 
+/* Näppäimistöllä sävy (5 %) ei yksin näytä kohdistusta: rengas kuten
+ * kirjasinvalikossa, laatikon sisäpuolella, jottei lista leikkaa sitä. */
+.jyu-sites__item:focus-visible {
+  outline: 0.1rem solid var(--md-accent-fg-color);
+  outline-offset: -0.1rem;
+}
+
 /* Valintamerkki varaa paikkansa aina, jotta nimet pysyvät samassa sarakkeessa. */
 .jyu-sites__item svg {
   width: 1rem;

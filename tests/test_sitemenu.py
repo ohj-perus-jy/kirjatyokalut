@@ -209,3 +209,17 @@ def test_a_scrolled_page_hides_the_menu_only_on_a_narrow_screen(browser, base_ur
     else:
         page.wait_for_function(f"{button}.visibility === 'hidden'")
     assert errors == []
+
+
+def test_the_focused_site_has_a_ring_from_the_keyboard(browser, base_url):
+    """WCAG 2.4.7: näppäimistöllä kohdistettu rivi erottuu renkaalla eikä
+    vain 5 %:n taustasävyllä."""
+    page, errors = open_page(browser, base_url)
+    page.focus(".jyu-sites__button")
+    page.keyboard.press("ArrowDown")
+    assert page.evaluate("document.activeElement.classList.contains('jyu-sites__item')")
+    outline = page.evaluate(
+        "(() => { const s = getComputedStyle(document.activeElement);"
+        " return [s.outlineStyle, parseFloat(s.outlineWidth)]; })()")
+    assert outline[0] == "solid" and outline[1] >= 2
+    assert errors == []

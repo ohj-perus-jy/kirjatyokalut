@@ -30,6 +30,45 @@ BOOK = convert.BOOK if (convert.BOOK / convert.CONFIG_NAME).is_file() else None
 ZENSICAL = Path(sys.executable).parent / "zensical"
 
 
+# Tekstin ja sen taustan kontrasti (WCAG). Läpikuultavat taustat ladotaan
+# kankaalle sivun levyn väristä alkaen, joten selain tulkitsee värit itse
+# (color-mix, alfa). -> suhde, esim. 4.5.
+CONTRAST = """
+(element) => {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 1;
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  const paint = (color) => { context.fillStyle = color; context.fillRect(0, 0, 1, 1); };
+  const pixel = () => [...context.getImageData(0, 0, 1, 1).data].slice(0, 3);
+  const luminance = (rgb) => rgb.map((value) => value / 255)
+    .map((value) => (value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4))
+    .reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0);
+  const ratio = (a, b) => {
+    const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+    return (light + 0.05) / (dark + 0.05);
+  };
+  const probe = document.createElement("span");
+  probe.style.backgroundColor = "var(--md-default-bg-color)";
+  document.body.append(probe);
+  paint(getComputedStyle(probe).backgroundColor);
+  probe.remove();
+  const plate = pixel();
+  const layers = [];
+  for (let node = element; node && node.localName !== "article"; node = node.parentElement) {
+    layers.unshift(getComputedStyle(node).backgroundColor);
+  }
+  layers.forEach(paint);
+  const back = pixel();
+  paint(getComputedStyle(element).color);
+  const text = ratio(pixel(), back);
+  /* Reunaviivat: varjon värit levyä vasten. */
+  const edges = (getComputedStyle(element).boxShadow.match(/(rgba?|color)\\([^)]*\\)/g) || [])
+    .map((color) => { paint(`rgb(${plate.join(",")})`); paint(color); return ratio(pixel(), plate); });
+  return { text, edge: Math.max(0, ...edges) };
+}
+"""
+
+
 def pytest_addoption(parser):
     parser.addoption(
         "--nobuild", action="store_true",

@@ -255,3 +255,32 @@ def test_arrow_keys_leave_only_the_selected_result_highlighted(browser, base_url
     page.wait_for_function(f"{highlighted}.length === 2")
     assert errors == []
     page.close()
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_the_placeholder_is_readable(browser, base_url, scheme):
+    """WCAG 1.4.3: kentän paikkamerkki vähintään 4,5:1 ikkunaa vasten.
+    Zensicalin kiinteä harmaa (#757575) riittää vain vaaleassa."""
+    page, errors = open_search(browser, base_url, "maailma", color_scheme=scheme)
+    ratio = page.evaluate(f"""() => {{
+        const root = {SHADOW}
+        const canvas = document.createElement("canvas")
+        canvas.width = canvas.height = 1
+        const context = canvas.getContext("2d", {{ willReadFrequently: true }})
+        const paint = (color) => {{ context.fillStyle = color; context.fillRect(0, 0, 1, 1) }}
+        const pixel = () => [...context.getImageData(0, 0, 1, 1).data].slice(0, 3)
+        const luminance = (rgb) => rgb.map((v) => v / 255)
+            .map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+            .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0)
+        paint(getComputedStyle(root.querySelector(".n")).backgroundColor)
+        const back = pixel()
+        const input = root.querySelector(".c input")
+        const style = getComputedStyle(input, "::placeholder")
+        context.globalAlpha = Number(style.opacity)
+        paint(style.color)
+        const [light, dark] = [luminance(pixel()), luminance(back)].sort((a, b) => b - a)
+        return (light + 0.05) / (dark + 0.05)
+    }}""")
+    assert ratio >= 4.5
+    assert errors == []
+    page.close()

@@ -32,6 +32,12 @@
  * muualta. Muiden title-elementtien (alatunniste, sivupalkki) vihje on
  * selaimen oma, koska teema ei tee niille vihjettä.
  *
+ * Saavutettavuus (WCAG 1.4.13): Esc sulkee avoimen vihjeen siirtämättä
+ * kohdistusta, sekä tässä tehdyn että teeman tekemän, ja vihje palaa vasta,
+ * kun nappiin tullaan uudestaan. Tässä tehdyn vihjeen päälle voi viedä
+ * osoittimen sen sulkeutumatta (hoverable); teeman omaan tämä ei ulotu,
+ * koska teema sulkee vihjeensä itse osoittimen lähtiessä napilta.
+ *
  * Ensimmäisenä extra_javascriptissä: DOMContentLoaded-kuuntelijat ajetaan
  * rekisteröintijärjestyksessä, ja teeman jälkeen heti tämän on nähtävä, mitkä
  * title-elementit teema ehti ottaa, ennen kuin muut skriptit lisäävät omiaan. */
@@ -41,6 +47,12 @@
 
   /* Häivytyksen kesto kuten teemassa, ja kosketuksella myös sulkemisen viive. */
   const HIDE_MS = 250;
+
+  /* Vihjeen ja napin väli (place). */
+  const GAP = 8;
+
+  /* Tässä tehtyjen avointen vihjeiden sulkijat Esc-näppäintä varten. */
+  const dismissers = new Set();
 
   /* Teeman ottamat elementit (title sivulla sen käynnistyessä) ja tässä
    * vihjeen saaneet napit. */
@@ -126,7 +138,12 @@
     tip.id = `__jyu_tooltip_${count++}`;
     const inner = document.createElement("div");
     inner.className = "md-tooltip2__inner md-typeset";
-    tip.append(inner);
+    /* Silta napin ja vihjeen väliseen rakoon: osoitin pääsee napilta vihjeen
+     * päälle käymättä välillä sivun päällä, jolloin vihje sulkeutuisi
+     * (sulkeminen alkaa heti osoittimen lähdettyä, kuten teemassa). */
+    const bridge = document.createElement("div");
+    bridge.style.cssText = `position:absolute;height:${GAP}px`;
+    tip.append(inner, bridge);
 
     let anchor = null;
     let open = false;
@@ -138,10 +155,13 @@
       tip.style.setProperty("--md-tooltip-host-y", `${box.y + scrollY}px`);
       tip.style.setProperty("--md-tooltip-x", `${box.width / 2}px`);
       const height = tip.offsetHeight;
-      const below = box.bottom + 8 + height <= innerHeight;
-      tip.style.setProperty("--md-tooltip-y", below ? `${8 + box.height}px` : `${-8 - height}px`);
+      const below = box.bottom + GAP + height <= innerHeight;
+      tip.style.setProperty("--md-tooltip-y", below ? `${GAP + box.height}px` : `${-GAP - height}px`);
       tip.classList.toggle("md-tooltip2--bottom", below);
       tip.classList.toggle("md-tooltip2--top", !below);
+      bridge.style.left = `${inner.offsetLeft}px`;
+      bridge.style.width = `${inner.offsetWidth}px`;
+      bridge.style.top = below ? `${-GAP}px` : "100%";
     };
 
     const fill = (value) => {
@@ -154,6 +174,9 @@
       anchor = target;
       if (!open) {
         open = true;
+        /* Teeman vihje päästää osoittimen läpi (pointer-events: none);
+         * avoimena tämän päällä voi olla osoitin. */
+        inner.style.pointerEvents = bridge.style.pointerEvents = "auto";
         /* Häivytyksen aikana uudelleen avattu on vielä sivulla. */
         if (!tip.isConnected) document.body.append(tip);
         tip.style.setProperty("--md-tooltip-tail", "0px");
@@ -177,6 +200,7 @@
       clearTimeout(timer);
       timer = setTimeout(() => {
         open = false;
+        inner.style.pointerEvents = bridge.style.pointerEvents = "";
         tip.classList.remove("md-tooltip2--active");
         removeEventListener("resize", place);
         removeEventListener("scroll", place);
@@ -185,7 +209,7 @@
       }, wait);
     };
 
-    return { id: tip.id, show, hide, fill, isOpen: () => open };
+    return { id: tip.id, element: tip, show, hide, fill, isOpen: () => open };
   };
 
   const attach = (button) => {
@@ -195,6 +219,10 @@
     let owned = false;
     let focused = false;
     let hovered = false;
+    /* Osoitin vihjeen päällä pitää sen auki; Esc sulkee sen siihen asti,
+     * kun nappi ja vihje on jätetty (dismissed). */
+    let overTip = false;
+    let dismissed = false;
 
     /* Title on vihjeen hallussa avauksesta häivytyksen alkuun. */
     const show = () => {
@@ -209,18 +237,34 @@
       tip.show(button, text);
     };
 
-    const hide = () => tip.hide(() => {
+    const hide = (wait) => tip.hide(() => {
       owned = false;
+      dismissers.delete(dismiss);
       button.removeAttribute("aria-describedby");
       /* Skripti on voinut vaihtaa titlen vihjeen ollessa auki
        * (hidelines.js); silloin uusi jää eikä vanhaa palauteta. */
       if (!button.hasAttribute("title")) button.setAttribute("title", text);
-    }, touch ? HIDE_MS : 0);
+    }, wait);
+
+    const dismiss = () => {
+      if (!tip.isOpen()) return;
+      dismissed = true;
+      hide(0);
+    };
 
     const update = () => {
-      if (focused || hovered) show();
-      else hide();
+      const wanted = focused || hovered || overTip;
+      if (!wanted) dismissed = false;
+      if (wanted && !dismissed) {
+        dismissers.add(dismiss);
+        show();
+      } else {
+        hide(touch ? HIDE_MS : 0);
+      }
     };
+
+    tip.element.addEventListener("mouseenter", () => { overTip = true; update(); });
+    tip.element.addEventListener("mouseleave", () => { overTip = false; update(); });
 
     button.addEventListener("focusin", () => { focused = true; update(); });
     button.addEventListener("focusout", () => { focused = false; update(); });
@@ -318,6 +362,17 @@
   } else {
     start();
   }
+
+  /* Esc sulkee avoimet vihjeet. Teeman tekemältä vihjeeltä otetaan näkyvyyden
+   * luokka pois: teema lisää sen takaisin vasta, kun vihje seuraavan kerran
+   * aukeaa. Näppäintä ei pysäytetä, joten Esc sulkee yhä myös valikon. */
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    for (const dismiss of [...dismissers]) dismiss();
+    for (const tip of document.querySelectorAll(".md-tooltip2--active[role=tooltip]")) {
+      if (!tip.id.startsWith("__jyu_tooltip_")) tip.classList.remove("md-tooltip2--active");
+    }
+  });
 
   /* Osoittimella painettu vihjeellinen nappi menettää kohdistuksen (detail
    * on 0 näppäimistöllä). Vihjeellisyys katsotaan kirjanpidosta eikä

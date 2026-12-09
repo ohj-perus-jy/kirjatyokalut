@@ -20,12 +20,11 @@
 
 /* TIM-napin sävyt. Täyttö on --md-typeset-a-color eli muste (paletti.css),
  * sama kuin numerossa ja pisteissä. Tekstin väri ja hoverin täyttö ovat
- * paletin musteella täytetyn napin sävyt (--jyu-ink-*). Ei hehkua: syvyys
- * on pinnan muutos. */
-:root {
-  --jyu-task-btn-fg: var(--jyu-ink-fg);
-  --jyu-task-btn-bg-hover: var(--jyu-ink-hover);
-}
+ * paletin musteella täytetyn napin sävyt (--jyu-ink-*), ja niitä käytetään
+ * suoraan: :rootissa määritelty välimuuttuja lukitsisi vaalean teeman arvon,
+ * koska tumma teema asetetaan vasta bodyn attribuutilla (napin teksti jäi
+ * tummassa valkoiseksi vaalealle musteelle, 2,1:1). Ei hehkua: syvyys on
+ * pinnan muutos. */
 
 /* ------------------------------------------------------------------ kaista */
 
@@ -154,7 +153,7 @@
   padding: .7em 1.2em;
   border-radius: .4rem;
   background-color: var(--md-typeset-a-color);
-  color: var(--jyu-task-btn-fg);
+  color: var(--jyu-ink-fg);
   font-family: var(--md-text-font-family);
   font-size: .9em;
   font-weight: 600;
@@ -173,8 +172,8 @@
  * renkaana napin ulkopuolella. */
 .md-typeset .task-link > a:hover,
 .md-typeset .task-link > a:focus {
-  background-color: var(--jyu-task-btn-bg-hover);
-  color: var(--jyu-task-btn-fg);
+  background-color: var(--jyu-ink-hover);
+  color: var(--jyu-ink-fg);
 }
 
 .md-typeset .task-link > a:focus-visible {
