@@ -12,13 +12,18 @@
  * nuolet liikkuvat ja Enter valitsee. Myös hiiri siirtää kohdistusta, joten
  * korostettuna on aina yksi kohta. Painikkeessa on vain kuvake, joten
  * valinnat kerrotaan sen aria-labelissa ja teeman vihjeessä
- * (content.tooltips) (kohdan data-short ja koko), ks. hint. */
+ * (content.tooltips) (kohdan data-short ja koko), ks. hint.
+ *
+ * Listan alla on pikanäppäinten kytkin (role="switch"): pois kytkettynä
+ * html-elementillä on data-jyu-keys="off", josta assets/js/keys.js estää yhden
+ * näppäimen oikotiet. Valinta tallentuu ("jyu-keys"); oletus (päällä) ei. */
 
 (() => {
   "use strict";
 
   const FONT_KEY = "jyu-font";
   const SIZE_KEY = "jyu-text-size";
+  const KEYS_KEY = "jyu-keys";
 
   const root = document.querySelector("[data-md-component=jyu-font]");
   if (!root) return;
@@ -29,6 +34,7 @@
   const items = [...root.querySelectorAll(".jyu-font__item")];
   const steppers = [...root.querySelectorAll(".jyu-font__step")];
   const reset = root.querySelector(".jyu-font__reset");
+  const keys = root.querySelector(".jyu-font__keys");
   const steps = (root.dataset.steps || "100").split(" ").map(Number);
   if (!button || !panel || !list || !items.length || !reset) return;
 
@@ -277,6 +283,25 @@
   document.addEventListener("pointerdown", (event) => {
     if (!root.contains(event.target)) close(false);
   });
+
+  /* Pikanäppäimet päälle tai pois. Valikon piilotuspainike mainostaa
+   * näppäintään (aria-keyshortcuts) vain, kun se toimii. */
+  const applyKeys = (on) => {
+    if (on) document.documentElement.removeAttribute("data-jyu-keys");
+    else document.documentElement.setAttribute("data-jyu-keys", "off");
+    keys.setAttribute("aria-checked", String(on));
+    const rail = document.getElementById("jyu-rail-button");
+    if (on) rail?.setAttribute("aria-keyshortcuts", "b");
+    else rail?.removeAttribute("aria-keyshortcuts");
+  };
+  if (keys) {
+    keys.addEventListener("click", () => {
+      const on = keys.getAttribute("aria-checked") !== "true";
+      store(KEYS_KEY, on ? "" : "off");
+      applyKeys(on);
+    });
+    applyKeys(stored(KEYS_KEY) !== "off");
+  }
 
   /* Alkutila: bodyn attribuutti ja muuttuja ovat jo asetettu, tässä vihje,
    * valintamerkki ja kokorivi. */

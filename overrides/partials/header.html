@@ -110,8 +110,10 @@
         data-steps on tekstikoon portaat prosentteina (100 = oletus, ei
         tallennu). data-font on tallennettava tunnus (tyhjä = oletus, ei
         tallennu), data-short painikkeen vihjeessä näkyvä nimi. Paneelissa on
-        koon säätörivi ja kirjasinlista, joten se ei ole pelkkä listbox vaan
-        ei-modaalinen dialogi (aria-haspopup="dialog", role="dialog"). -#}
+        koon säätörivi, kirjasinlista ja pikanäppäinten kytkin, joten se ei
+        ole pelkkä listbox vaan ei-modaalinen dialogi (aria-haspopup="dialog",
+        role="dialog"). Kytkin poistaa yhden näppäimen oikotiet käytöstä
+        (WCAG 2.1.4): esto assets/js/keys.js, tallennus fontmenu.js. -#}
     <div class="md-header__option jyu-font" data-md-component="jyu-font" data-steps="90 100 110 120 135 150 175">
       <button type="button" class="jyu-font__button" id="jyu-font-button"
               title="Leipäteksti: Serif, 100 %" aria-label="Leipäteksti: Serif, 100 %"
@@ -119,7 +121,7 @@
         {% include ".icons/lucide/type.svg" %}
         <span class="jyu-font__chevron">{% include ".icons/lucide/chevron-down.svg" %}</span>
       </button>
-      <div class="jyu-font__panel" id="jyu-font-panel" role="dialog" aria-label="Leipäteksti" hidden>
+      <div class="jyu-font__panel" id="jyu-font-panel" role="dialog" aria-label="Lukuasetukset" hidden>
         <div class="jyu-font__size" role="group" aria-labelledby="jyu-font-size-label">
           <span class="jyu-font__size-label" id="jyu-font-size-label">Tekstin koko</span>
           <button type="button" class="jyu-font__step" data-step="-1" aria-label="Pienennä tekstiä">
@@ -147,6 +149,14 @@
             <span class="jyu-font__kind">serif</span>
           </li>
         </ul>
+        <div class="jyu-font__extra">
+          <button type="button" class="jyu-font__keys" role="switch" aria-checked="true"
+                  aria-describedby="jyu-font-keys-help">
+            <span class="jyu-font__keys-label">Pikanäppäimet</span>
+            <span class="jyu-font__track" aria-hidden="true"><span class="jyu-font__knob"></span></span>
+          </button>
+          <p class="jyu-font__help" id="jyu-font-keys-help">N ja P vaihtavat sivua, B piilottaa valikon ja / avaa haun.</p>
+        </div>
       </div>
     </div>
     {#- Tallennetut valinnat käyttöön ennen sisällön piirtämistä, kuten teeman

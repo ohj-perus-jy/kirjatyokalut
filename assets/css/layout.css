@@ -878,6 +878,14 @@ asciinema div.ap-wrapper div.ap-player {
   background-image: linear-gradient(var(--jyu-rule) 0 0);
 }
 
+/* Nappi on näppäimistöllä painike (assets/js/keys.js): rengas kuten
+ * kirjasinvalikon painikkeella, koska täytön sävyero ei yksin näytä
+ * kohdistusta (WCAG 2.4.7). */
+.md-sidebar--secondary .md-sidebar-button:focus-visible {
+  outline: 0.1rem solid var(--md-accent-fg-color);
+  outline-offset: 0.1rem;
+}
+
 /* Tummassa teemassa z2-varjo on musta eikä erotu taustasta; reunaviiva kuten
  * kirjasinvalikon paneelissa. Myös napista avautuvalle laatikolle, joka on
  * laatikko vain kapealla näytöllä. */

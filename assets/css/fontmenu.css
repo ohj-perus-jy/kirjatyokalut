@@ -239,3 +239,80 @@
   letter-spacing: 0.04em;
   color: var(--md-default-fg-color--light);
 }
+
+/* Pikanäppäinten kytkin listan alla, erotinviiva kuten kokorivillä. Teksti
+ * alkaa samasta sarakkeesta kuin kirjasinten nimet. Tila näkyy nupin paikasta
+ * eikä vain väristä (WCAG 1.4.1); pois kytkettynä uralla on ääriviiva, joka
+ * erottuu taustasta (1.4.11). */
+.jyu-font__extra {
+  margin: 0.3rem -0.3rem -0.3rem;
+  padding: 0.3rem;
+  border-top: 0.05rem solid var(--jyu-rule);
+}
+
+.jyu-font__keys {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.35rem 0.6rem 0.35rem 2.1rem;
+  font: inherit;
+  font-size: 0.7rem;
+  line-height: 1.4;
+  color: var(--md-default-fg-color);
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: 0.15rem;
+  cursor: pointer;
+}
+
+.jyu-font__keys:hover {
+  background-color: var(--md-default-fg-color--lightest);
+}
+
+.jyu-font__keys:focus-visible {
+  outline: 0.1rem solid var(--md-accent-fg-color);
+  outline-offset: -0.1rem;
+}
+
+.jyu-font__keys-label {
+  flex: 1;
+}
+
+.jyu-font__track {
+  flex: none;
+  box-sizing: border-box;
+  width: 1.7rem;
+  height: 0.95rem;
+  padding: 0.1rem;
+  border: 0.05rem solid var(--md-default-fg-color--light);
+  border-radius: 1rem;
+}
+
+.jyu-font__knob {
+  display: block;
+  width: 0.65rem;
+  height: 0.65rem;
+  background-color: var(--md-default-fg-color--light);
+  border-radius: 50%;
+  transition: transform var(--jyu-fast) var(--jyu-ease);
+}
+
+.jyu-font__keys[aria-checked="true"] .jyu-font__track {
+  background-color: var(--md-accent-fg-color);
+  border-color: var(--md-accent-fg-color);
+}
+
+.jyu-font__keys[aria-checked="true"] .jyu-font__knob {
+  background-color: var(--jyu-ink-fg);
+  transform: translateX(0.75rem);
+}
+
+.jyu-font__help {
+  margin: 0;
+  padding: 0 0.6rem 0.3rem 2.1rem;
+  font-size: 0.6rem;
+  line-height: 1.4;
+  color: var(--md-default-fg-color--light);
+}

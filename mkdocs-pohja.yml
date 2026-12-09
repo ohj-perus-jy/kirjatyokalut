@@ -209,6 +209,10 @@ extra_javascript:
   # sivupalkin sisällysluettelon häivytys ylä- ja alareunassa.
   - assets/js/toc.js
 
+  # Kapean näytön valikko-, haku- ja sisällysluettelonappi näppäimistölle,
+  # suljetut paneelit pois sarkainjärjestyksestä ja pikanäppäinten esto.
+  - assets/js/keys.js
+
   # Koko kirja yhdelle sivulle (/tulosta/).
   - assets/js/print.js
 

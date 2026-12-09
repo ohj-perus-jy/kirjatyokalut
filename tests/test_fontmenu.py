@@ -137,7 +137,7 @@ def test_the_button_tells_it_opens_a_dialog(browser, base_url):
     page, errors = open_page(browser, base_url)
     expected = {"haspopup": "dialog", "expanded": "false", "role": "dialog"}
     assert popup(page, ".jyu-font__button") == expected
-    assert page.get_attribute(PANEL, "aria-label") == "Leipäteksti"
+    assert page.get_attribute(PANEL, "aria-label") == "Lukuasetukset"
     assert page.get_attribute(".jyu-font__list", "role") == "listbox"
     page.hover(".jyu-font__button")
     assert hints(page) == ["Leipäteksti: Serif, 100 %"]
@@ -384,7 +384,8 @@ def test_the_menu_works_from_the_keyboard(browser, base_url):
 
 def test_tab_goes_through_the_panel_and_out(browser, base_url):
     """Sarkain kulkee koon napeista valittuun kirjasimeen ja takaisin.
-    Listasta eteenpäin kohdistus lähtee valikosta, ja paneeli sulkeutuu."""
+    Listasta eteenpäin tulee pikanäppäinten kytkin; siitä kohdistus lähtee
+    valikosta, ja paneeli sulkeutuu."""
     page, errors = open_page(browser, base_url)
     page.focus(".jyu-font__button")
     page.keyboard.press("ArrowDown")
@@ -397,6 +398,8 @@ def test_tab_goes_through_the_panel_and_out(browser, base_url):
     for _ in range(3):
         page.keyboard.press("Tab")
     assert active(page) == ""
+    page.keyboard.press("Tab")
+    assert active(page) == "jyu-font__keys"
     page.keyboard.press("Tab")
     assert page.is_hidden(PANEL)
     assert not page.evaluate(
@@ -548,3 +551,112 @@ def test_the_focused_font_has_a_ring_from_the_keyboard(browser, base_url):
     assert page.evaluate("document.activeElement.classList.contains('jyu-font__item')")
     assert outline[0] == "solid" and outline[1] >= 2
     assert errors == []
+
+
+KEYS = ".jyu-font__keys"
+# Hakuikkuna on shadow DOM:issa (tests/test_search.py): auki, kun sen kenttä
+# on kohdistettu.
+SEARCH_OPEN = ("[...document.body.children]"
+               ".some(el => el.shadowRoot?.activeElement?.tagName === 'INPUT')")
+
+
+def switch_keys(page):
+    """Avaa valikon, painaa kytkintä ja sulkee valikon niin, ettei kohdistus
+    jää mihinkään."""
+    page.click(".jyu-font__button")
+    page.click(KEYS)
+    page.keyboard.press("Escape")
+    page.evaluate("document.activeElement.blur()")
+
+
+def test_the_shortcut_switch_turns_the_single_keys_off(browser, base_url):
+    """WCAG 2.1.4: yhden näppäimen oikotiet (n, p, pilkku ja piste vaihtavat
+    sivua, / avaa haun, b piilottaa valikon) voi kytkeä pois. Kytkin on
+    valikossa oletuksena päällä; valinta tallentuu ja on voimassa heti
+    seuraavan sivun auettua."""
+    page, errors = open_page(browser, f"{base_url}/osa1/",
+                             viewport={"width": 1280, "height": 800})
+    page.click(".jyu-font__button")
+    assert page.get_attribute(KEYS, "role") == "switch"
+    assert page.get_attribute(KEYS, "aria-checked") == "true"
+    assert page.inner_text(KEYS).strip() == "Pikanäppäimet"
+    page.click(KEYS)
+    assert page.get_attribute(KEYS, "aria-checked") == "false"
+    assert page.evaluate("localStorage.getItem('jyu-keys')") == "off"
+    assert page.is_visible(PANEL)
+    page.keyboard.press("Escape")
+    page.evaluate("document.activeElement.blur()")
+
+    url = page.url
+    for key in ("n", "p", ".", ",", "b", "/"):
+        page.keyboard.press(key)
+    page.wait_for_timeout(400)
+    assert page.url == url
+    assert page.evaluate("document.documentElement.getAttribute('data-jyu-rail')") is None
+    assert not page.evaluate(SEARCH_OPEN)
+
+    page.reload(wait_until="load")
+    page.keyboard.press("n")
+    page.keyboard.press("b")
+    page.wait_for_timeout(400)
+    assert page.url == url
+    assert page.evaluate("document.documentElement.getAttribute('data-jyu-rail')") is None
+    page.click(".jyu-font__button")
+    assert page.get_attribute(KEYS, "aria-checked") == "false"
+    page.keyboard.press("Escape")
+    assert errors == []
+    page.close()
+
+
+def test_switching_the_shortcuts_back_on_forgets_the_choice(browser, base_url):
+    """Oletus (päällä) ei tallennu, ja näppäimet toimivat taas: n vie
+    seuraavalle sivulle."""
+    page, errors = open_page(browser, f"{base_url}/osa1/",
+                             init_script="if (!sessionStorage.getItem('set')) {"
+                                         " localStorage.setItem('jyu-keys', 'off');"
+                                         " sessionStorage.setItem('set', '1') }",
+                             viewport={"width": 1280, "height": 800})
+    switch_keys(page)
+    assert page.evaluate("localStorage.getItem('jyu-keys')") is None
+    url = page.url
+    page.keyboard.press("n")
+    page.wait_for_url(lambda now: now != url)
+    assert errors == []
+    page.close()
+
+
+def test_typing_works_with_the_shortcuts_off(browser, base_url):
+    """Esto koskee vain oikoteitä: samat merkit menevät yhä hakukenttään."""
+    page, errors = open_page(browser, f"{base_url}/osa1/",
+                             viewport={"width": 1280, "height": 800})
+    switch_keys(page)
+    page.click(".md-search__button")
+    page.wait_for_function(SEARCH_OPEN)
+    page.keyboard.type("b/n.p,")
+    assert page.evaluate(
+        "[...document.body.children].map(el => el.shadowRoot?.activeElement)"
+        ".find(Boolean).value") == "b/n.p,"
+    assert errors == []
+    page.close()
+
+
+def test_the_switch_works_from_the_keyboard_and_shows_its_state(browser, base_url):
+    """Sarkain vie kirjasinlistasta kytkimeen; välilyönti kytkee. Tila näkyy
+    muutenkin kuin värinä: nuppi siirtyy (WCAG 1.4.1), ja kytkimen ääriviiva
+    erottuu taustasta vähintään 3:1 (1.4.11)."""
+    page, errors = open_page(browser, f"{base_url}/osa1/",
+                             viewport={"width": 1280, "height": 800})
+    page.focus(".jyu-font__button")
+    page.keyboard.press("ArrowDown")
+    page.keyboard.press("Tab")
+    assert active(page) == "jyu-font__keys"
+    ring = page.evaluate("getComputedStyle(document.activeElement).outlineStyle")
+    assert ring != "none"
+    knob = "document.querySelector('.jyu-font__knob').getBoundingClientRect().left"
+    on = page.evaluate(knob)
+    page.keyboard.press("Space")
+    assert page.get_attribute(KEYS, "aria-checked") == "false"
+    page.wait_for_timeout(300)
+    assert page.evaluate(knob) < on - 4
+    assert errors == []
+    page.close()
