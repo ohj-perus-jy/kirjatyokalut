@@ -5,7 +5,8 @@
  * <label>-elementtejä piilotetuille valintaruuduille (#__drawer, #__search,
  * #__toc), eikä sarkain vie niihin (WCAG 2.1.1). Tässä niistä tehdään
  * painikkeita: sarkainpysäkki, rooli, tila ja Enter sekä välilyönti.
- * Sisällysluettelonapilla ei ole tekstiä, joten se saa nimen (4.1.2).
+ * Sisällysluettelonapilla ei ole tekstiä, joten se saa nimen (4.1.2). Sama
+ * koskee valikon osien nuolia kaikilla leveyksillä.
  *
  * Suljettuna valikkolaatikko on ruudun vasemmalla puolella ja
  * sisällysluettelopaneeli läpinäkyvä, mutta niiden linkit ovat yhä
@@ -37,6 +38,19 @@
   const open = [];
   const syncs = [];
 
+  /* Enter ja välilyönti painavat labelia kuten painiketta. Teema napsauttaa
+   * itse kohdistettua labelia Enteristä (window, keydown): tapahtuma
+   * pysäytetään tähän, jottei rasti vaihdu kahdesti. */
+  const pressable = (label, press) => {
+    label.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      event.preventDefault();
+      event.stopPropagation();
+      press();
+    });
+  };
+
   for (const { label: selector, name, panel: panelSelector, wide, enter } of TOGGLES) {
     const label = document.querySelector(selector);
     const input = label && document.getElementById(label.htmlFor);
@@ -64,13 +78,7 @@
       open.push({ label, input, panel, set });
     }
 
-    /* Teema napsauttaa itse kohdistettua labelia Enteristä (window, keydown):
-     * tapahtuma pysäytetään tähän, jottei rasti vaihdu kahdesti. */
-    label.addEventListener("keydown", (event) => {
-      if (event.key !== "Enter" && event.key !== " ") return;
-      if (event.altKey || event.ctrlKey || event.metaKey) return;
-      event.preventDefault();
-      event.stopPropagation();
+    pressable(label, () => {
       if (!panel) {
         label.click();
         return;
@@ -78,6 +86,24 @@
       set(!input.checked);
       if (enter && input.checked) panel.querySelector("a[href]")?.focus();
     });
+  }
+
+  /* Valikon osan nuoli, joka avaa ja sulkee alasivut: teemassa <label>, joka
+   * on jo sarkainpysäkki mutta jolla ei ole roolia, tilaa eikä (kun osan
+   * nimi on linkki nuolen vieressä) nimeä. */
+  for (const label of document.querySelectorAll(".md-nav--primary label.md-nav__link[for^='__nav_']")) {
+    const input = document.getElementById(label.htmlFor);
+    if (!input || label.tabIndex < 0) continue;
+    const title = label.parentElement.querySelector("a.md-nav__link")?.textContent;
+    label.setAttribute("role", "button");
+    if (!label.textContent.trim() && title) {
+      label.setAttribute("aria-label", `Alasivut: ${title.trim().replace(/\s+/g, " ")}`);
+    }
+    const sync = () => label.setAttribute("aria-expanded", String(input.checked));
+    input.addEventListener("change", sync);
+    sync();
+    syncs.push(sync);
+    pressable(label, () => label.click());
   }
 
   /* Kaappausvaiheessa, jotta napsautus nähdään, vaikka sen käsittelijä

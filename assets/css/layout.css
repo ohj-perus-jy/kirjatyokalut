@@ -245,6 +245,18 @@ body {
   height: 2px;
 }
 
+/* Näppäimistöllä kohdistettu välilehti: teema vaihtaa vain tekstin ja
+ * osoittimen värin, mikä ei näytä kohdistusta (WCAG 2.4.7). Kohdistettu
+ * välilehti on aina valittu (valintanapit), joten osoitin itse piirretään
+ * renkaaksi välilehden ympärille; sen paikka ja leveys tulevat teeman
+ * muuttujista. Rengas sisäpuolelle, koska välilehtirivi leikkaa ylivuodon. */
+.js .md-typeset .tabbed-set > input:focus-visible ~ .tabbed-labels::before {
+  height: 100%;
+  background-color: transparent;
+  outline: 0.1rem solid var(--md-accent-fg-color);
+  outline-offset: -0.1rem;
+}
+
 /* Sisällysluettelo ylös .md-main__inner-marginaalin verran, ettei se liiku
  * vierityksen alussa. Marginaalia ei poisteta: teema laskee siitä
  * sisällysluettelon korostuksen. */

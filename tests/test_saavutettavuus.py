@@ -218,3 +218,49 @@ def test_a_click_still_toggles_the_drawer_once(open_page):
     assert not checked(page, "__toc")
     page.wait_for_function(
         "s => document.querySelector(s).getAttribute('aria-expanded') === 'false'", arg=CONTENTS)
+
+
+def test_the_menu_section_toggles_are_named_buttons(open_page):
+    """WCAG 4.1.2: valikon osan nuoli on teemassa nimetön <label>, joka on
+    sarkainpysäkki. Se saa painikkeen roolin, osan nimen ja tilan, ja
+    välilyönti kytkee sen kuten Enter (kerran)."""
+    page = open_page("osa1/01-hei/")
+    toggles = page.locator(".md-sidebar--primary label.md-nav__link[for^='__nav_']:visible")
+    assert toggles.count() >= 2
+    for index in range(toggles.count()):
+        toggle = toggles.nth(index)
+        section = toggle.locator("xpath=preceding-sibling::a").inner_text().strip()
+        assert toggle.get_attribute("role") == "button"
+        assert toggle.get_attribute("aria-label") == f"Alasivut: {section}"
+        state = toggle.evaluate("label => String(document.getElementById(label.htmlFor).checked)")
+        assert toggle.get_attribute("aria-expanded") == state
+
+    toggle = toggles.first
+    before = toggle.get_attribute("aria-expanded")
+    toggle.focus()
+    for key in ("Space", "Enter"):
+        page.keyboard.press(key)
+        after = toggle.get_attribute("aria-expanded")
+        assert after != before
+        assert after == toggle.evaluate(
+            "label => String(document.getElementById(label.htmlFor).checked)")
+        before = after
+
+
+def test_the_focused_file_tab_has_a_ring(open_page):
+    """WCAG 2.4.7: teema näyttää välilehden kohdistuksen vain tekstin ja
+    alleviivan värinä (musta -> sininen). Kohdistettu välilehti on aina
+    valittu, joten valinnan osoitin (.tabbed-labels::before) piirretään
+    kohdistettuna renkaaksi välilehden ympärille."""
+    page = open_page("osa1/01-hei/")
+    tab = ".tabbed-set > input:checked"
+    tab_to(page, tab, limit=60)
+    ring = page.evaluate("""() => {
+      const input = document.activeElement, label = input.labels[0];
+      const labels = input.parentElement.querySelector('.tabbed-labels');
+      const style = getComputedStyle(labels, '::before');
+      return { outline: style.outlineStyle, width: parseFloat(style.outlineWidth),
+               height: parseFloat(style.height), label: label.getBoundingClientRect().height };
+    }""")
+    assert ring["outline"] == "solid" and ring["width"] >= 2
+    assert ring["height"] >= ring["label"] - 1
