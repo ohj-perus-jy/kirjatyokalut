@@ -480,14 +480,15 @@ def clips(texts: list[str]) -> list[str]:
 
 @pytest.fixture
 def player(browser, book, serve):
-    """player(polku) -> (sivu, virheet). Oma konteksti, jotta välilehden
-    valinta ei jää muistiin. Puuttuvan leikkeen 404 ei ole virhe."""
+    """player(polku, scheme) -> (sivu, virheet). Oma konteksti, jotta välilehden
+    valinta ei jää muistiin. Puuttuvan leikkeen 404 ei ole virhe. scheme on
+    selaimen väriteema ("light" tai "dark"), jota sivun teema seuraa."""
     base = serve(book.site)
     contexts = []
 
-    def open_page(path="osa1/puhe/"):
+    def open_page(path="osa1/puhe/", scheme="light"):
         context = browser.new_context(viewport={"width": 1280, "height": 900},
-                                      reduced_motion="reduce")
+                                      reduced_motion="reduce", color_scheme=scheme)
         contexts.append(context)
         context.add_init_script(FAKE_AUDIO)
         page = context.new_page()
@@ -665,3 +666,235 @@ def test_the_player_tooltips_stay_on_screen(player, selector):
     assert 0 <= tip["y"] and tip["y"] + tip["height"] < button["y"]
     assert 0 <= tip["x"] and tip["x"] + tip["width"] <= view["width"]
     assert errors == []
+
+
+# --- Saavutettavuus -------------------------------------------------------------
+
+# Tekstin ja sen taustan kontrasti (WCAG). Läpikuultavat taustat ladotaan
+# kankaalle sivun levyn väristä alkaen, joten selain tulkitsee värit itse
+# (color-mix, alfa). -> suhde, esim. 4.5.
+CONTRAST = """
+(element) => {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 1;
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  const paint = (color) => { context.fillStyle = color; context.fillRect(0, 0, 1, 1); };
+  const pixel = () => [...context.getImageData(0, 0, 1, 1).data].slice(0, 3);
+  const luminance = (rgb) => rgb.map((value) => value / 255)
+    .map((value) => (value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4))
+    .reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0);
+  const ratio = (a, b) => {
+    const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+    return (light + 0.05) / (dark + 0.05);
+  };
+  const probe = document.createElement("span");
+  probe.style.backgroundColor = "var(--md-default-bg-color)";
+  document.body.append(probe);
+  paint(getComputedStyle(probe).backgroundColor);
+  probe.remove();
+  const plate = pixel();
+  const layers = [];
+  for (let node = element; node && node.localName !== "article"; node = node.parentElement) {
+    layers.unshift(getComputedStyle(node).backgroundColor);
+  }
+  layers.forEach(paint);
+  const back = pixel();
+  paint(getComputedStyle(element).color);
+  const text = ratio(pixel(), back);
+  /* Reunaviivat: varjon värit levyä vasten. */
+  const edges = (getComputedStyle(element).boxShadow.match(/(rgba?|color)\\([^)]*\\)/g) || [])
+    .map((color) => { paint(`rgb(${plate.join(",")})`); paint(color); return ratio(pixel(), plate); });
+  return { text, edge: Math.max(0, ...edges) };
+}
+"""
+
+
+def in_scheme(player, scheme: str):
+    """Koesivu vaaleassa ("light") tai tummassa ("dark") teemassa."""
+    page, errors = player(scheme=scheme)
+    expected = "slate" if scheme == "dark" else "default"
+    assert page.locator("body").get_attribute("data-md-color-scheme") == expected
+    return page, errors
+
+
+def test_opening_with_the_keyboard_moves_focus_to_the_player(player):
+    """Palkki on sivun lopussa, joten ilman siirtoa sen napit olisivat koko
+    sivun sarkainpysäkkien takana (WCAG 2.4.3)."""
+    page, errors = player()
+    page.locator(".jyu-puhe-button").focus()
+    page.keyboard.press("Enter")
+    assert page.locator(".jyu-puhe-bar").is_visible()
+    assert page.evaluate("document.activeElement.classList.contains('jyu-puhe-play')")
+    assert errors == []
+
+
+def test_closing_with_the_keyboard_returns_focus_to_the_speaker(player):
+    page, errors = player()
+    speaker = page.locator(".jyu-puhe-button")
+    speaker.focus()
+    page.keyboard.press("Enter")
+    page.locator(".jyu-puhe-close").focus()
+    page.keyboard.press("Enter")
+    assert page.locator(".jyu-puhe-bar").is_hidden()
+    assert page.evaluate("document.activeElement.classList.contains('jyu-puhe-button')")
+    assert errors == []
+
+
+def test_escape_in_the_player_closes_it(player):
+    page, errors = player()
+    page.locator(".jyu-puhe-button").focus()
+    page.keyboard.press("Enter")
+    page.keyboard.press("Escape")
+    assert page.locator(".jyu-puhe-bar").is_hidden()
+    assert page.locator(".jyu-puhe-button").get_attribute("aria-pressed") == "false"
+    assert page.evaluate("document.activeElement.classList.contains('jyu-puhe-button')")
+    assert errors == []
+
+
+def test_when_no_clip_loads_the_player_says_so(player):
+    """Verkko poikki tai äänivarasto poissa: lukeminen pysähtyy muutaman
+    leikkeen jälkeen eikä käy sivua läpi ja väitä sitä luetuksi."""
+    page, _ = player()
+    page.route("**/assets/puhe/*.mp3", lambda route: route.abort())
+    page.locator(".jyu-puhe-button").click()
+    status = page.locator(".jyu-puhe-status")
+    page.wait_for_function("document.querySelector('.jyu-puhe-status').textContent")
+    assert status.text_content() == "Ääntä ei voitu ladata"
+    assert page.evaluate("window.__played.length") <= 3
+    assert page.locator(".jyu-puhe-nyt").count() == 0
+    assert page.locator(".jyu-puhe-play").get_attribute("aria-label") == "Toista"
+
+
+def test_play_tries_again_after_a_failed_load(player):
+    page, _ = player()
+    page.route("**/assets/puhe/*.mp3", lambda route: route.abort())
+    page.locator(".jyu-puhe-button").click()
+    page.wait_for_function("document.querySelector('.jyu-puhe-status').textContent")
+    assert page.locator(".jyu-puhe-status").text_content() == "Ääntä ei voitu ladata"
+    page.unroute("**/assets/puhe/*.mp3")
+    played = page.evaluate("window.__played.length")
+    page.locator(".jyu-puhe-play").click()
+    page.wait_for_function(f"window.__played.length > {played}")
+    assert page.locator(".jyu-puhe-status").text_content() == ""
+    assert page.locator(".jyu-puhe-nyt").count() == 1
+    assert page.locator(".jyu-puhe-play").get_attribute("aria-label") == "Tauko"
+
+
+def advance(page, times: int):
+    for _ in range(times):
+        count = page.evaluate("window.__played.length")
+        page.evaluate("window.__advance()")
+        page.wait_for_function(f"window.__played.length > {count}")
+
+
+def test_the_view_does_not_leave_a_link_the_reader_tabbed_to(player):
+    """Kohdistuksen siirto on lukijan omaa liikkumista kuten vierityskin:
+    seuraava lohko ei saa viedä näkymää pois juuri kohdistetusta linkistä."""
+    page, _ = player()
+    page.set_viewport_size({"width": 1280, "height": 400})
+    page.locator(".jyu-puhe-button").click()
+    page.locator("article a[href^='https://example.invalid']").focus()
+    before = page.evaluate("scrollY")
+    advance(page, 8)
+    assert not page.locator(".jyu-puhe-nyt").is_visible() or page.evaluate(
+        "document.querySelector('.jyu-puhe-nyt').getBoundingClientRect().top > innerHeight")
+    assert page.evaluate("scrollY") == before
+
+
+def test_the_view_stays_where_the_reader_dragged_it(player):
+    """Vierityspalkista vetäminen ei tuota rulla- eikä näppäintapahtumaa,
+    vain scroll-tapahtuman."""
+    page, _ = player()
+    page.set_viewport_size({"width": 1280, "height": 400})
+    page.locator(".jyu-puhe-button").click()
+    page.evaluate("scrollTo(0, document.documentElement.scrollHeight)")
+    page.wait_for_function("scrollY > 0")
+    before = page.evaluate("scrollY")
+    advance(page, 1)
+    assert page.evaluate("scrollY") == before
+
+
+def test_the_player_still_follows_the_text_when_the_reader_is_idle(player):
+    """Vertailu kahdelle edelliselle: ilman lukijan liikettä näkymä seuraa."""
+    page, _ = player()
+    page.set_viewport_size({"width": 1280, "height": 400})
+    page.locator(".jyu-puhe-button").click()
+    advance(page, 8)
+    box = page.locator(".jyu-puhe-nyt").bounding_box()
+    assert page.evaluate("scrollY") > 0
+    assert 0 <= box["y"] < 400
+
+
+def test_a_focused_element_is_not_left_under_the_bar(player):
+    """Kiinteä palkki peittäisi alareunaan kohdistetun elementin; sivun
+    vieritysreunus pitää sen palkin yläpuolella."""
+    page, _ = player()
+    page.set_viewport_size({"width": 1280, "height": 400})
+    page.locator(".jyu-puhe-button").click()
+    page.locator(".jyu-puhe-play").click()
+    page.evaluate("""() => {
+      const box = document.querySelector("article summary").getBoundingClientRect();
+      scrollBy(0, box.bottom - (innerHeight - 5));
+    }""")
+    summary = page.locator("article summary")
+    bar = page.locator(".jyu-puhe-bar").bounding_box()
+    assert summary.bounding_box()["y"] + summary.bounding_box()["height"] > bar["y"]
+    summary.focus()
+    box = summary.bounding_box()
+    assert box["y"] + box["height"] <= bar["y"]
+
+
+def test_the_bar_does_not_cover_the_contents_button_on_a_narrow_screen(player):
+    page, _ = player()
+    page.set_viewport_size({"width": 600, "height": 800})
+    page.locator(".jyu-puhe-button").click()
+    toc = page.locator(".md-sidebar--secondary .md-sidebar-button")
+    assert toc.is_visible()
+    box = toc.bounding_box()
+    bar = page.locator(".jyu-puhe-bar").bounding_box()
+    assert box["y"] + box["height"] <= bar["y"]
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_the_play_icon_stands_out_from_its_button(player, scheme):
+    """WCAG 1.4.11: kuvake vähintään 3:1 täytettyä nappia vasten."""
+    page, _ = in_scheme(player, scheme)
+    page.locator(".jyu-puhe-button").click()
+    play = page.locator(".jyu-puhe-play")
+    assert play.evaluate(CONTRAST)["text"] >= 3
+    play.hover()
+    assert play.evaluate(CONTRAST)["text"] >= 3
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_the_highlight_keeps_inline_code_readable(player, scheme):
+    """WCAG 1.4.3: korostus ei saa laskea tekstin sisäisen koodin eikä
+    linkin sisäisen koodin kontrastia alle 4,5:1:n."""
+    page, _ = in_scheme(player, scheme)
+    page.locator(".jyu-puhe-button").click()
+    page.locator(".jyu-puhe-next").click()
+    page.locator(".jyu-puhe-nyt").evaluate(
+        """(block) => block.insertAdjacentHTML("beforeend",
+          ' <code id="koe-koodi">koodi</code> <a href="#oma"><code id="koe-linkki">linkki</code></a>')""")
+    assert page.locator(".jyu-puhe-nyt").evaluate(CONTRAST)["text"] >= 4.5
+    assert page.locator("#koe-koodi").evaluate(CONTRAST)["text"] >= 4.5
+    assert page.locator("#koe-linkki").evaluate(CONTRAST)["text"] >= 4.5
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_the_highlight_has_an_edge_that_stands_out(player, scheme):
+    """Pelkkä taustasävy erottuu sivusta heikosti (1,06:1 vaaleassa), joten
+    luettavalla lohkolla on reunaviiva, joka erottuu vähintään 3:1."""
+    page, _ = in_scheme(player, scheme)
+    page.locator(".jyu-puhe-button").click()
+    assert page.locator(".jyu-puhe-nyt").evaluate(CONTRAST)["edge"] >= 3
+
+
+def test_the_highlight_survives_forced_colors(player):
+    """Pakotetut värit poistavat taustat ja varjot; ääriviiva jää."""
+    page, _ = player()
+    page.emulate_media(forced_colors="active")
+    page.locator(".jyu-puhe-button").click()
+    style = page.locator(".jyu-puhe-nyt").evaluate(
+        "(block) => [getComputedStyle(block).outlineStyle, getComputedStyle(block).outlineWidth]")
+    assert style[0] == "solid" and float(style[1].removesuffix("px")) >= 2

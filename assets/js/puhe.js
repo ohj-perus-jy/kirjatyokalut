@@ -19,7 +19,12 @@
  * suljetun <details>-kohdan sisältö ja animaation korvaama varasisältö
  * ohitetaan. Välilehtijoukkoon tultaessa luetaan ensin joukon ilmoitus ja
  * valitun välilehden ilmoitus, jotta kuulija tietää, mitä jäi lukematta.
- * Leike, joka ei lataudu (puuttuu), ohitetaan. Ulkoasu: assets/css/puhe.css. */
+ * Leike, joka ei lataudu (puuttuu), ohitetaan; jos peräkkäin jää lataamatta
+ * useita (MAX_FAILS), lukeminen pysähtyy ja palkki kertoo sen.
+ *
+ * Näppäimistö: palkki on sivun lopussa, joten näppäimistöllä avattaessa
+ * kohdistus siirtyy toistonappiin, ja rasti tai Esc palkissa palauttaa sen
+ * kaiuttimeen. Ulkoasu: assets/css/puhe.css. */
 
 (() => {
   "use strict";
@@ -40,6 +45,14 @@
 
   /* Lukijan oma vieritys keskeyttää seuraamisen näin pitkäksi aikaa. */
   const USER_SCROLL_MS = 4000;
+
+  /* Soittimen oma vieritys kestää enintään näin kauan; sen aikaiset
+   * scroll-tapahtumat eivät ole lukijan liikettä. */
+  const OWN_SCROLL_MS = 1500;
+
+  /* Näin monen peräkkäisen latausvirheen jälkeen lukeminen pysähtyy. */
+  const MAX_FAILS = 3;
+  const FAILED = "Ääntä ei voitu ladata";
 
   /* Nopeusnapin kierto; valinta talteen localStorageen. */
   const SPEEDS = [1, 1.1, 1.25, 1.5, 1.75, 2];
@@ -150,7 +163,13 @@
   let highlighted = null;
   let open = false;
   let userScrolledAt = 0;
+  let ownScrollAt = 0;
   let speed = 1;
+  /* Peräkkäiset latausvirheet, niistä ensimmäisen lohko (uusi yritys alkaa
+   * siitä) ja se, onko tällä avauksella soinut yhtään leikettä. */
+  let fails = 0;
+  let failedAt = 0;
+  let heard = false;
 
   /* Uusi src palauttaa playbackRaten defaultPlaybackRateen, joten asetetaan
    * molemmat. */
@@ -179,6 +198,7 @@
     const top = document.querySelector(".md-header")?.offsetHeight || 0;
     if (rect.top < top || rect.bottom > innerHeight - bar.offsetHeight) {
       const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      ownScrollAt = Date.now();
       element.scrollIntoView({ block: "center", behavior: reduced ? "auto" : "smooth" });
     }
   }
@@ -219,12 +239,19 @@
     audio.play().then(() => setPlaying(true), () => setPlaying(false));
   }
 
-  function finish() {
+  /* Lukeminen pysähtyy ja palkki kertoo syyn (role=status). */
+  function stop(message) {
     audio.removeAttribute("src");
+    queue = [];
     highlight(null);
     setPlaying(false);
     count.textContent = "";
-    status.textContent = "Sivu luettu";
+    status.textContent = message;
+  }
+
+  /* Sivu on luettu vain, jos jotain myös kuultiin. */
+  function finish() {
+    stop(heard ? "Sivu luettu" : FAILED);
   }
 
   function firstInView() {
@@ -244,6 +271,8 @@
     button.setAttribute("aria-pressed", String(on));
     if (on) {
       previous = null;
+      fails = 0;
+      heard = false;
       startUnit(firstInView());
     } else {
       audio.pause();
@@ -257,6 +286,11 @@
     if (current >= units.length) {
       previous = null;
       startUnit(0);
+    } else if (!audio.getAttribute("src")) {
+      /* Pysähtynyt latausvirheisiin: uusi yritys lohkosta, josta ne alkoivat. */
+      previous = null;
+      fails = 0;
+      startUnit(failedAt);
     } else if (audio.paused) {
       document.dispatchEvent(new CustomEvent("jyu-aani", { detail: "puhe" }));
       audio.play().then(() => setPlaying(true), () => setPlaying(false));
@@ -272,10 +306,21 @@
     if (index >= 0) startUnit(index);
   }
 
-  audio.addEventListener("ended", playNext);
-  /* Puuttuva tai rikkinäinen leike ohitetaan. */
+  audio.addEventListener("ended", () => {
+    fails = 0;
+    heard = true;
+    playNext();
+  });
+  /* Puuttuva tai rikkinäinen leike ohitetaan. Kun peräkkäin jää lataamatta
+   * useita, vika ei ole yksittäisessä leikkeessä (verkko poikki, äänivarasto
+   * poissa): ilman pysäytystä sivu käytäisiin hetkessä läpi ja ilmoitettaisiin
+   * luetuksi. */
   audio.addEventListener("error", () => {
-    if (open && audio.getAttribute("src")) playNext();
+    if (!open || !audio.getAttribute("src")) return;
+    if (!fails) failedAt = current;
+    fails += 1;
+    if (fails >= MAX_FAILS) stop(FAILED);
+    else playNext();
   });
 
   /* Teeman vihje on auki myös kohdistuksen ajan, joten osoittimen painallus
@@ -284,6 +329,7 @@
   button.addEventListener("click", (event) => {
     setOpen(!open);
     if (event.detail) button.blur();
+    else if (open) playButton.focus();
   });
   playButton.addEventListener("click", toggle);
   $(".jyu-puhe-prev").addEventListener("click", () => step(-1));
@@ -297,7 +343,18 @@
       /* ei tallennusta */
     }
   });
-  $(".jyu-puhe-close").addEventListener("click", () => setOpen(false));
+  /* Sulkeminen piilottaa palkin, jolloin kohdistus putoaisi sivun alkuun:
+   * näppäimistöllä se palaa kaiuttimeen (detail on 0). Osoittimella kohdistus
+   * vapautetaan kuten kaiuttimessa (tooltips.js). */
+  $(".jyu-puhe-close").addEventListener("click", (event) => {
+    setOpen(false);
+    if (!event.detail) button.focus();
+  });
+  bar.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    setOpen(false);
+    button.focus();
+  });
 
   /* Lohkon klikkaus lukee siitä; linkit, napit, koodi ja valinta eivät. */
   article.addEventListener("click", (event) => {
@@ -318,6 +375,13 @@
   addEventListener("keydown", (event) => {
     if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "].includes(event.key)) userScroll();
   });
+  /* Vierityspalkista vetäminen ja ankkurilinkki tuottavat vain
+   * scroll-tapahtuman. Sarkaimella siirtyminen on samaa lukijan liikettä:
+   * näkymä ei saa lähteä juuri kohdistetusta linkistä. */
+  addEventListener("scroll", () => {
+    if (Date.now() - ownScrollAt > OWN_SCROLL_MS) userScroll();
+  }, { passive: true });
+  article.addEventListener("focusin", userScroll);
 
   /* Vaiheittaisen ohjeen ääni (walkthrough.js) ja tämä eivät soi yhtä aikaa. */
   document.addEventListener("jyu-aani", (event) => {

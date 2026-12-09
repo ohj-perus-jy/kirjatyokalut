@@ -62,15 +62,17 @@
   height: 1.2rem;
 }
 
-/* Toisto/tauko erottuu muista. */
+/* Toisto/tauko erottuu muista: musteella täytetty nappi, jonka kuvakkeen
+ * väri on paletin --jyu-ink-fg (tummassa lähes musta, koska valkoinen ei
+ * erotu vaaleasta musteesta: 2,1:1). */
 .jyu-puhe-bar .jyu-puhe-play {
-  color: var(--md-primary-bg-color);
+  color: var(--jyu-ink-fg);
   background-color: var(--md-primary-fg-color);
 }
 
 .jyu-puhe-bar .jyu-puhe-play:hover,
 .jyu-puhe-bar .jyu-puhe-play:focus-visible {
-  color: var(--md-primary-bg-color);
+  color: var(--jyu-ink-fg);
   background-color: var(--md-accent-fg-color);
 }
 
@@ -95,17 +97,65 @@
   margin-left: auto;
 }
 
-/* Palkki ei peitä sivun loppua. */
+/* Palkki ei peitä sivun loppua eikä kohdistettua elementtiä: selain
+ * vierittää kohdistetun näkyviin vieritysreunuksen sisäpuolelle. */
 body.jyu-puhe-auki {
   padding-bottom: 4rem;
 }
 
-/* Luettava lohko: teeman korostusväri (==merkintä==), joka seuraa teemaa.
- * Hiiri lohkon päällä kertoo, että klikkaus lukee siitä. */
+html:has(body.jyu-puhe-auki) {
+  scroll-padding-bottom: 4rem;
+}
+
+/* Kapealla näytöllä sisällysluettelon nappi on teemassa samassa alakulmassa
+ * (bottom: 1.6rem): nostetaan palkin yläpuolelle, ettei palkki peitä sitä. */
+@media screen and (max-width: 59.9844em) {
+  body.jyu-puhe-auki .md-sidebar--secondary {
+    bottom: 4rem;
+  }
+}
+
+/* Luettava lohko: teeman korostusväri (==merkintä==), joka seuraa teemaa, ja
+ * vasemmassa reunassa musteen värinen viiva. Pelkkä sävy erottuu sivusta
+ * heikosti (vaaleassa 1,06:1), joten viiva kertoo kohdan niillekin, jotka
+ * eivät sävyä erota. Viiva on varjo, joten asettelu ei muutu; se on
+ * luettelossa ensimmäisenä eli päällimmäisenä, koska läpikuultavan kehyksen
+ * alta se näkyisi kehyksen levyisenä joka sivulla. Hiiri lohkon päällä
+ * kertoo, että klikkaus lukee siitä. */
 .jyu-puhe-nyt {
   background-color: var(--md-typeset-mark-color);
   border-radius: 0.1rem;
-  box-shadow: 0 0 0 0.2rem var(--md-typeset-mark-color);
+  box-shadow:
+    -0.15rem 0 0 0 var(--md-typeset-a-color),
+    0 0 0 0.2rem var(--md-typeset-mark-color);
+}
+
+/* Rivikoodin tausta on tekstivärin läpikuultava peitto (code.css), joten
+ * korostuksen päällä se vaalenisi tummassa teemassa niin, että koodin
+ * kontrasti putoaa alle 4,5:1:n. Luettavassa lohkossa sama peitto lasketaan
+ * sivun taustasta, jolloin koodi näyttää samalta kuin muualla. Koodi voi olla
+ * lohkon suora lapsi tai syvemmällä (linkissä, korostuksessa). */
+.md-typeset :is(.jyu-puhe-nyt, .jyu-puhe-nyt *):not(pre) > code {
+  background-color: color-mix(in srgb, var(--md-default-fg-color) 10%, var(--md-default-bg-color));
+}
+
+[data-md-color-scheme="slate"] .md-typeset :is(.jyu-puhe-nyt, .jyu-puhe-nyt *):not(pre) > code {
+  background-color: color-mix(in srgb, var(--md-default-fg-color) 20%, var(--md-default-bg-color));
+}
+
+/* Kaaviolla ja koodilla on omat värinsä, joita täyttö ei saa sävyttää
+ * (kaavion harmaa teksti putoaisi tummassa alle 4,5:1:n): niille vain kehys
+ * ja viiva. */
+.jyu-puhe-nyt:is(.jyu-mermaid, .highlight, .tabbed-set) {
+  background-color: transparent;
+}
+
+/* Pakotetut värit (Windowsin suuri kontrasti) poistavat taustat ja varjot. */
+@media (forced-colors: active) {
+  .jyu-puhe-nyt {
+    outline: 0.1rem solid Highlight;
+    outline-offset: 0.2rem;
+  }
 }
 
 body.jyu-puhe-auki .md-typeset :is(p, li, dt, dd, h1, h2, h3, h4, h5, h6, table,
