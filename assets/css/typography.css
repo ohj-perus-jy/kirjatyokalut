@@ -200,12 +200,12 @@ body[data-jyu-font="literata"] .md-content__inner {
   font-weight: 600;
 }
 
-/* Sisällysluettelon otsikko on nimilappu, ei otsikko: 500 ja toissijainen
- * väri, jotta luettelon kohdat erottuvat siitä eikä se kilpaile sivun
- * otsikon kanssa. */
+/* Sisällysluettelon otsikko: 500 teeman 700:n sijaan, jotta se ei kilpaile
+ * sivun otsikon kanssa, ja tekstin värillä. Luettelolla ei ole omaa pohjaa
+ * (layout.css), joten otsikko on tekstiä levyllä eikä harmaa nimilappu. */
 .md-sidebar--secondary .md-nav__title {
   font-weight: 500;
-  color: var(--md-default-fg-color--light);
+  color: var(--md-default-fg-color);
 }
 
 /* Tooltipit lähemmäs leipätekstin kokoa (.75rem): teeman title-tooltip

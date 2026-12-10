@@ -161,14 +161,13 @@ EDGES = """() => {
             + parseFloat(getComputedStyle(document.querySelector('.jyu-print-button')).marginRight)
             - box('.md-sidebar--secondary .md-nav__list').right,
         toc: box('.md-sidebar--secondary').left - grid.right,
-        // Alatunniste alkaa kiskon reunaviivan (0,9 px) jälkeen ja päättyy
-        // levyn reunaan, joka on luettelon sarakkeen reunassa 4 px:n
-        // ruudukkoon pyöristettynä.
-        footer: [box('.md-footer').left - rail.right,
-                 box('.md-footer').right - box('.md-sidebar--secondary').left],
+        // Alatunniste alkaa kiskon reunaviivan (0,9 px) jälkeen ja ulottuu
+        // ikkunan oikeaan reunaan.
+        footer: [box('.md-footer').left - rail.right, right - box('.md-footer').right],
         toc_left: box('.md-sidebar--secondary').left, rail_right: rail.right,
-        levy_right: box('.md-footer').right,
+        window_right: right,
         header_bottom: box('.md-header').bottom,
+        overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
     }
 }"""
 
@@ -179,10 +178,9 @@ def test_wide_screen_centres_the_rail_with_the_text(browser, chapter_url, width,
     keskitetään yhdessä: tyhjä tila jakautuu tasan kiskon vasemmalle ja
     sisällysluettelon oikealle puolelle eikä jää valikon ja tekstin väliin.
     Valikon piilotuspainike ja yläpalkin muut painikkeet siirtyvät mukana.
-    Levy (sivun pohja, sen
-    oikean reunan hiusviiva ja alatunniste) päättyy sisällysluettelon
-    sarakkeen reunaan, ja luettelo on kiskon värinen. Kapeammalla kisko on
-    reunassa kuten ennen."""
+    Levy (sivun pohja ja alatunniste) jatkuu kiskon reunasta ikkunan oikeaan
+    reunaan: sisällysluettelolla ei ole omaa pohjaa eikä reunaviivaa.
+    Kapeammalla kisko on reunassa kuten ennen."""
     context = browser.new_context(viewport={"width": width, "height": 700})
     page = context.new_page()
     page.goto(chapter_url, wait_until="load")
@@ -198,35 +196,43 @@ def test_wide_screen_centres_the_rail_with_the_text(browser, chapter_url, width,
     assert 0 < edges["button"] < 30
     assert edges["toc"] < -200
     assert edges["footer"][0] == pytest.approx(0.9, abs=0.05)
-    assert edges["footer"][1] == pytest.approx(0, abs=2)
-    # Pinnat kuvasta. Kisko ja luettelon sarake ovat samaa pintaa, kiskon ja
-    # ruudukon rako ja tekstipalstan oikea marginaali levyä, ja niiden
-    # välissä ovat reunaviivat: kiskon reuna raon ensimmäinen pikseli, levyn
-    # reuna luettelon sarakkeen ensimmäinen. Viivat ovat läpinäkymättömät,
-    # joten ne ovat samat vaikka alusta on eri. y on heti yläpalkin alla,
-    # jossa viivan on jo alettava eikä vielä ole tekstiä.
+    assert edges["footer"][1] == 0
+    # Sivu ei vieri sivusuunnassa (vierityspalkin verran miinuksella).
+    assert edges["overflow"] <= 0
+    # Pinnat kuvasta. Kisko on omaa pintaansa; kiskon ja ruudukon rako,
+    # tekstipalstan oikea marginaali, luettelon sarake ja sen oikea puoli
+    # ikkunan reunaan asti ovat levyä. Kiskon reunaviiva on raon ensimmäinen
+    # pikseli; luettelon sarakkeen reunassa viivaa ei ole. y on heti
+    # yläpalkin alla, jossa viivan on jo alettava eikä vielä ole tekstiä.
     y = edges["header_bottom"] + 4
-    rail, toc = pixel(page, edges["left"] + 5, y), pixel(page, edges["levy_right"] + 4, y)
-    gap, margin = pixel(page, edges["rail_right"] + 4, y), pixel(page, edges["levy_right"] - 8, y)
-    left_rule, right_rule = pixel(page, edges["rail_right"], y), pixel(page, edges["levy_right"], y)
-    assert same(rail, toc)
-    assert same(gap, margin)
+    rail, gap = pixel(page, edges["left"] + 5, y), pixel(page, edges["rail_right"] + 4, y)
+    left_rule = pixel(page, edges["rail_right"], y)
     assert not same(rail, gap)
     assert not same(left_rule, rail) and not same(left_rule, gap)
-    assert same(right_rule, left_rule)
+    column = row(page, edges["toc_left"] - 8, y, 16) + [pixel(page, edges["window_right"] - 5, y)]
+    assert all(same(p, gap) for p in column), column
     # Yläpalkin alareunan viiva on sama väri koko matkalta, myös kiskon
     # päällä ja pystyviivojen kohdalla: risteys ei ole tummempi tai
     # vaaleampi kuin viivat (läpikuultava viiva toisen päällä olisi).
     top = edges["header_bottom"] - 1
     for x in (edges["left"] + 5, edges["rail_right"], edges["rail_right"] + 4,
-              edges["levy_right"], edges["levy_right"] + 4):
+              edges["toc_left"], edges["window_right"] - 5):
         assert same(pixel(page, x, top), left_rule), x
-    # Alatunnisteen reuna jatkaa samaa viivaa samalla värillä. Kisko on
-    # kiinteä ja koko korkuinen, joten sen reuna on vertailukohta sielläkin.
+    # Alatunnisteessa kiskon reunaviiva jatkuu samalla värillä (kisko on
+    # kiinteä ja koko korkuinen), ja alatunnisteen yläviiva ja sävytetty
+    # kaista jatkuvat tekstipalstasta ikkunan oikeaan reunaan.
     page.evaluate("document.querySelector('.md-footer').scrollIntoView()")
-    footer_y = page.evaluate(
-        "document.querySelector('.md-footer-meta').getBoundingClientRect().top + 4")
-    assert same(pixel(page, edges["levy_right"], footer_y), pixel(page, edges["rail_right"], footer_y))
+    footer = page.evaluate("""() => {
+        const box = s => document.querySelector(s).getBoundingClientRect()
+        return {top: box('.md-footer').top, band: box('.md-footer-meta').top + 4,
+                text: box('.md-footer-meta__inner').left + 2}
+    }""")
+    assert same(pixel(page, edges["rail_right"], footer["band"]), left_rule)
+    for y in (footer["top"], footer["band"]):
+        inside = pixel(page, footer["text"], y)
+        assert not same(inside, gap), y
+        for x in (edges["toc_left"] + 4, edges["window_right"] - 5):
+            assert same(pixel(page, x, y), inside), (x, y)
     context.close()
 
 
@@ -265,7 +271,7 @@ def same(a, b):
 @pytest.mark.parametrize("width", [1280, 1600, 1920, 2800])
 def test_edges_are_whole_device_pixels_at_any_scaling(browser, chapter_url, width,
                                                       scale, pixels):
-    """Kiskon ja levyn reunan viivat ovat teräviä ja yhtä leveitä myös
+    """Kiskon reunan viiva on terävä ja yhtä leveä myös
     murtoskaalauksilla (Windowsin 125–175 %): jokainen pikseli on joko viivan
     tai pinnan värinen, ei haalea välimuoto, ja viiva on kokonaisia
     laitepikseleitä: 0,9 px:n raita on 100–150 %:lla yksi laitepikseli ja
@@ -277,34 +283,65 @@ def test_edges_are_whole_device_pixels_at_any_scaling(browser, chapter_url, widt
     page.goto(chapter_url, wait_until="load")
     edges = page.evaluate(EDGES)
     y = edges["header_bottom"] + 4
-    for x in (edges["rail_right"], edges["levy_right"]):
-        strip = row(page, x - 4, y, 8)
-        left, right = strip[0], strip[-1]
-        line = [i for i, p in enumerate(strip) if not same(p, left) and not same(p, right)]
-        assert len(line) == pixels, strip
-        assert line == list(range(line[0], line[0] + pixels)), strip
-        assert all(same(strip[i], strip[line[0]]) for i in line), strip
+    strip = row(page, edges["rail_right"] - 4, y, 8)
+    left, right = strip[0], strip[-1]
+    line = [i for i, p in enumerate(strip) if not same(p, left) and not same(p, right)]
+    assert len(line) == pixels, strip
+    assert line == list(range(line[0], line[0] + pixels)), strip
+    assert all(same(strip[i], strip[line[0]]) for i in line), strip
     context.close()
 
 
 def test_edge_reaches_the_footer_on_a_short_page(browser, book, serve):
-    """Levyn oikean reunan viiva ulottuu alatunnisteeseen asti, vaikka
-    tekstiä on vain muutama rivi: levy ja viivat ovat pääsisällön ja
-    alatunnisteen yhteisen isännän tausta, eivät tekstipalstan."""
+    """Kiskon reunaviiva ja levy ulottuvat alatunnisteeseen asti, vaikka
+    tekstiä on vain muutama rivi: levy ja viiva ovat pääsisällön ja
+    alatunnisteen yhteisen isännän tausta, eivät tekstipalstan. Levy on
+    sisällysluettelon sarakkeessakin sama pinta alas asti."""
     context = browser.new_context(viewport={"width": 1280, "height": 1400})
     page = context.new_page()
     page.goto(f"{serve(book.site)}/osa1/", wait_until="load")
     edges = page.evaluate("""() => {
         const box = s => document.querySelector(s).getBoundingClientRect()
-        return {rail_right: box('.md-sidebar--primary').right, levy_right: box('.md-footer').right,
+        return {rail_right: box('.md-sidebar--primary').right,
+                toc_left: box('.md-sidebar--secondary').left,
                 header_bottom: box('.md-header').bottom, footer_top: box('.md-footer').top}
     }""")
     assert edges["footer_top"] > 1000
     top, bottom = edges["header_bottom"] + 4, edges["footer_top"] - 3
-    line = pixel(page, edges["rail_right"], top)
-    assert same(pixel(page, edges["levy_right"], bottom), line)
+    line, sheet = pixel(page, edges["rail_right"], top), pixel(page, edges["rail_right"] + 4, top)
+    assert not same(line, sheet)
     assert same(pixel(page, edges["rail_right"], bottom), line)
-    assert same(pixel(page, edges["levy_right"], top), line)
+    for y in (top, bottom):
+        strip = row(page, edges["toc_left"] - 4, y, 12)
+        assert all(same(p, sheet) for p in strip), (y, strip)
+    context.close()
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_contents_title_is_text_on_the_page(browser, chapter_url, scheme):
+    """Sisällysluettelolla ei ole omaa pohjaa, joten sen otsikko on tekstin
+    värillä suoraan levyllä: sama väri kuin leipätekstillä, ja otsikon
+    tausta (joka peittää alleen vierivät kohdat) on levyn väri. Harmaa
+    nimilappu kuului kiskon väriseen sarakkeeseen."""
+    context = browser.new_context(viewport={"width": 1440, "height": 700}, color_scheme=scheme)
+    page = context.new_page()
+    page.goto(chapter_url, wait_until="load")
+    assert page.evaluate("document.body.dataset.mdColorScheme") == (
+        "slate" if scheme == "dark" else "default")
+    colours = page.evaluate("""() => {
+        const style = s => getComputedStyle(document.querySelector(s))
+        const probe = document.createElement('span')
+        probe.style.color = 'var(--md-default-fg-color)'
+        probe.style.backgroundColor = 'var(--md-default-bg-color)'
+        document.body.append(probe)
+        const expected = [getComputedStyle(probe).color, getComputedStyle(probe).backgroundColor]
+        probe.remove()
+        const title = style('.md-sidebar--secondary .md-nav__title')
+        return {title: [title.color, title.backgroundColor], expected,
+                text: style('.md-content__inner p').color}
+    }""")
+    assert colours["title"] == colours["expected"]
+    assert colours["title"][0] == colours["text"]
     context.close()
 
 

@@ -42,14 +42,17 @@
   --jyu-side: max(0px, 50% - (var(--jyu-rail) + var(--jyu-gap) + 61rem) / 2);
 
   /* Sisällysluettelon sarakkeen leveys: kopio teeman .md-sidebar-leveydestä
-   * (12.1rem), koska levyn oikea reuna ja alatunnisteen leveys lasketaan
-   * siitä. Jos teema muuttaa mittaa, tämä on päivitettävä käsin. Nolla, kun
-   * sivu piilottaa luettelon (hide: toc, esim. tulosta.md), ks. alempana. */
+   * (12.1rem), koska tekstipalstan oikea reuna ja alatunnisteen sisällön
+   * leveys lasketaan siitä. Jos teema muuttaa mittaa, tämä on päivitettävä
+   * käsin. Nolla, kun sivu piilottaa luettelon (hide: toc, esim.
+   * tulosta.md), ks. alempana. */
   --jyu-toc: 12.1rem;
 
-  /* Levyn oikea reuna: sisällysluettelon sarakkeen vasen reuna, mitattuna
-   * sivun levyisen isännän vasemmasta reunasta (100 % = isännän leveys).
-   * Tästä lasketaan levyn liukuväri ja alatunnisteen oikea marginaali. */
+  /* Tekstipalstan oikea reuna: sisällysluettelon sarakkeen vasen reuna,
+   * mitattuna sivun levyisen isännän vasemmasta reunasta (100 % = isännän
+   * leveys). Tästä lasketaan pääsisällön ja alatunnisteen oikea täyte.
+   * Levy itse (sivun pohja) jatkuu ikkunan oikeaan reunaan: luettelolla ei
+   * ole omaa pohjaa eikä reunaviivaa. */
   --jyu-levy-right: calc(100% - var(--jyu-side) - var(--jyu-toc));
 
   /* Kiskon vierityspalkin väri hiiren ollessa valikon päällä, ks. alempana. */
@@ -67,9 +70,9 @@
   --jyu-hair: 0.9px;
 }
 
-/* Kiskon leveys sekä kiskon ja levyn reunan sijainnit 4 px:n ruudukkoon
- * (ks. --jyu-hair), alaspäin, jotta kisko ei levene eikä levy ulotu
- * luettelon alle. Keskitys siirtyy enintään 4 px ja tekstipalsta on
+/* Kiskon leveys sekä kiskon ja tekstipalstan reunan sijainnit 4 px:n
+ * ruudukkoon (ks. --jyu-hair), alaspäin, jotta kisko ei levene eikä palsta
+ * ulotu luettelon alle. Keskitys siirtyy enintään 4 px ja tekstipalsta on
  * 61rem ± muutaman pikselin, mitä ei huomaa. round() on Chromessa
  * 125:stä, Firefoxissa 118:sta ja Safarissa 15.4:stä; vanhemmissa
  * selaimissa sijainnit jäävät pyöristämättä ja viivat voivat olla kahden
@@ -653,12 +656,13 @@ asciinema div.ap-wrapper div.ap-player {
    *    päälle --jyu-gap, jotta vasen rako on yhtä leveä kuin oikea.
    *    Leveällä näytöllä --jyu-side kummallekin puolelle, jolloin
    *    ruudukolle jää tasan sen oma leveys ja se asettuu kiskon viereen.
-   *    Alatunniste on vain tekstipalstan levyinen: oikealla marginaaliin
-   *    tulee myös sisällysluettelon sarake, jolloin nuolirivi ja sävytetty
-   *    kaista päättyvät levyn reunaan eivätkä jatku luettelon alle.
-   *    Oikea täyte lasketaan levyn pyöristetystä reunasta (--jyu-levy-right)
-   *    eikä --jyu-sidesta, jotta luettelon sarake alkaa tasan reunaviivasta;
-   *    ilman pyöristystä mitat ovat samat. Ruudukko täyttää täytteiden
+   *    Alatunnisteen sisältö on vain tekstipalstan levyinen: oikeaan
+   *    täytteeseen tulee myös sisällysluettelon sarake, jolloin nuolirivi
+   *    ja tekijät päättyvät tekstin reunaan; viiva ja sävytetty kaista
+   *    jatkuvat ikkunan reunaan (.md-footer alempana).
+   *    Oikea täyte lasketaan palstan pyöristetystä reunasta
+   *    (--jyu-levy-right) eikä --jyu-sidesta, jotta pääsisältö ja
+   *    alatunniste päättyvät samaan pikseliin. Ruudukko täyttää täytteiden
    *    välin kokonaan (max-width pois), jotta se ei keskity pyöristyksen
    *    jäännökseen ja siirrä rakoa kiskon ja tekstin välissä. */
   /* Lyhyt sivu: ei omaa vähimmäiskorkeutta. Teeman body on flex-sarake
@@ -688,11 +692,12 @@ asciinema div.ap-wrapper div.ap-player {
   /* Sivun pohja (levy) ja sen reunaviivat yhtenä liukuvärinä pääsisällön
    * ja alatunnisteen yhteisellä isännällä, jotta levy ja viivat jatkuvat
    * yläpalkista alatunnisteen pohjaan myös lyhyellä sivulla: pääsisältö
-   * venyy ikkunan korkuiseksi, mutta sen tekstipalsta ei. Levy on kiskon
-   * ja tekstipalstan alueella; luettelon sarake ja levyn ulkopuolinen
-   * reuna (--jyu-side) ovat kiskon väriset. Kisko (kiinteä) peittää oman
-   * osuutensa. Viivat ovat raidat heti kiskon oikealla puolella ja levyn
-   * oikeassa reunassa, luettelon sarakkeen ensimmäisessä pikselissä.
+   * venyy ikkunan korkuiseksi, mutta sen tekstipalsta ei. Levy alkaa
+   * kiskon oikealta puolelta ja jatkuu ikkunan oikeaan reunaan:
+   * sisällysluettelo on samalla pinnalla kuin teksti, ilman omaa pohjaa ja
+   * reunaviivaa. Kiskon vasemmalla puolella oleva reuna (--jyu-side) on
+   * kiskon värinen. Kisko (kiinteä) peittää oman osuutensa. Viiva on raita
+   * heti kiskon oikealla puolella.
    *
    * Raita eikä reunaviiva tai varjo, koska Chrome pehmentää laatikon
    * reunan ja varjon reunan (antialiasointi): murtoskaalauksella (125 %)
@@ -700,11 +705,11 @@ asciinema div.ap-wrapper div.ap-player {
    * yhdeksi haaleaksi pikseliksi, murtosijainnissa kahdeksi haaleaksi.
    * Liukuvärin terävä raja sen sijaan näytteistetään pikselin keskeltä:
    * jokainen pikseli on joko viivan tai pinnan värinen. Sijainnit
-   * pyöristetään ruudukkoon (ks. --jyu-hair), jotta raitojen leveys on
-   * sama. Ei background-size/position, koska niissä --jyu-siden 50 %
-   * laskettaisiin eri mitasta (alue miinus kuva); pysäytysprosentit ovat
-   * elementin leveydestä kuten täytteenkin. Väri on läpinäkymätön
-   * --jyu-edge, koska vasen raita on levyn ja oikea kiskon värin päällä. */
+   * pyöristetään ruudukkoon (ks. --jyu-hair), jotta raidan leveys on
+   * sama kaikilla leveyksillä. Ei background-size/position, koska niissä
+   * --jyu-siden 50 % laskettaisiin eri mitasta (alue miinus kuva);
+   * pysäytysprosentit ovat elementin leveydestä kuten täytteenkin. Väri on
+   * läpinäkymätön --jyu-edge, sama kuin yläpalkin alareunan viivassa. */
   .md-container {
     background-image: linear-gradient(
       to right,
@@ -712,22 +717,13 @@ asciinema div.ap-wrapper div.ap-player {
       var(--jyu-edge) var(--jyu-levy-edge)
         calc(var(--jyu-levy-edge) + var(--jyu-levy-hair)),
       var(--md-default-bg-color) calc(var(--jyu-levy-edge) + var(--jyu-levy-hair))
-        var(--jyu-levy-right),
-      var(--jyu-edge) var(--jyu-levy-right) calc(var(--jyu-levy-right) + var(--jyu-hair)),
-      var(--jyu-rail-bg) calc(var(--jyu-levy-right) + var(--jyu-hair))
     );
   }
 
-  /* Sisällysluettelon sticky-otsikko peittää alleen vierivät kohdat teeman
-   * sivun pohjavärillä, joka olisi nyt vaalea laatikko kiskon värisellä
-   * sarakkeella. */
-  .md-sidebar--secondary .md-nav__title {
-    background-color: var(--jyu-rail-bg);
-  }
-
-  /* Kun sivu piilottaa sisällysluettelon (hide: toc), levy ja alatunniste
-   * ulottuvat ruudukon oikeaan reunaan. .md-container, jotta sama arvo
-   * pätee sekä pääsisältöön että sen sisareen alatunnisteeseen. */
+  /* Kun sivu piilottaa sisällysluettelon (hide: toc), tekstipalsta ja
+   * alatunnisteen sisältö ulottuvat ruudukon oikeaan reunaan.
+   * .md-container, jotta sama arvo pätee sekä pääsisältöön että sen
+   * sisareen alatunnisteeseen. */
   .md-container:has(.md-sidebar--secondary[hidden]) {
     --jyu-toc: 0px;
   }
@@ -736,21 +732,22 @@ asciinema div.ap-wrapper div.ap-player {
     background-color: var(--jyu-rail-bg);
   }
 
-  /* Marginaalit levyn reunaviivoista (samat pyöristetyt mitat kuin
-   * liukuvärissä), jotta alatunnisteen omat taustat päättyvät tasan
-   * viivoihin eivätkä peitä niitä tai jätä rakoa: vasemmalla kiskon ja
-   * sen reunaviivan jälkeen, oikealla levyn reunaviivaan. Kisko (kiinteä)
-   * peittäisi alatunnisteen alkupään muutenkin, mutta viiva on kiskon
-   * ulkopuolella ja jäisi alatunnisteen taustan alle. */
+  /* Vasen marginaali kiskon reunaviivasta (sama pyöristetty mitta kuin
+   * liukuvärissä), jotta alatunnisteen omat taustat alkavat tasan viivasta
+   * eivätkä peitä sitä tai jätä rakoa. Kisko (kiinteä) peittäisi
+   * alatunnisteen alkupään muutenkin, mutta viiva on kiskon ulkopuolella
+   * ja jäisi alatunnisteen taustan alle. Oikealla alatunniste ulottuu
+   * ikkunan reunaan kuten levykin, joten sen yläviiva jatkuu sinne asti. */
   .md-footer {
     position: relative; /* jatkeiden isäntä (alla) */
-    margin-right: calc(100% - var(--jyu-levy-right));
     margin-left: var(--jyu-footer-left);
-    /* Sisältö levyn reunoista täytteen (--jyu-footer-pad) verran: vasemmalla
-     * kiskon reunaviivan jälkeen täyte miinus viiva, piilotettuna koko täyte.
-     * Prosentit (--jyu-side) vain alatunnisteen omassa marginaalissa, jonka
-     * isäntä on sivun levyinen; täytteessä ne supistuvat pois. */
-    padding-right: var(--jyu-footer-pad);
+    /* Sisältö tekstipalstan reunoista täytteen (--jyu-footer-pad) verran:
+     * vasemmalla kiskon reunaviivan jälkeen täyte miinus viiva, piilotettuna
+     * koko täyte; oikealla lisäksi sisällysluettelon sarake ja sen oikea
+     * puoli, jotta nuolirivi ja tekijät päättyvät tekstin reunaan.
+     * Prosentit ratkeavat täytteessä sivun levyisestä isännästä; vasemmassa
+     * täytteessä (--jyu-side) ne supistuvat pois. */
+    padding-right: calc(100% - var(--jyu-levy-right) + var(--jyu-footer-pad));
     padding-left: calc(var(--jyu-levy-left) + var(--jyu-footer-pad) - var(--jyu-footer-left));
   }
 
@@ -769,31 +766,29 @@ asciinema div.ap-wrapper div.ap-player {
 
   /* Alatunnisteen sävytetty kaista (.md-footer-meta) kiinni alatunnisteen
    * reunoihin: yllä oleva täyte jättäisi reunan ja kaistan väliin loven sivun
-   * taustaa. Kaista jatketaan kummallekin puolelle täytteen verran,
-   * piilotetulla valikolla vasemmalla ikkunan reunaan asti. Leveys ilman
-   * prosentteja (ks. yllä), joten jatke päättyy tasan reunaan eikä peitä
-   * kiskon reunaviivaa. */
+   * taustaa. Vasemmalle kaista jatketaan täytteen verran, piilotetulla
+   * valikolla ikkunan reunaan asti. Leveys ilman prosentteja (ks. yllä),
+   * joten jatke päättyy tasan reunaan eikä peitä kiskon reunaviivaa.
+   *
+   * Oikealle kaista jatkuu ikkunan reunaan. Täytteen leveyttä ei voi
+   * käyttää jatkeen leveytenä (sen prosentit ratkeaisivat kaistan omasta
+   * leveydestä), ja ikkunan levyinen pseudoelementti saisi sivun vierimään
+   * sivusuunnassa. Reunakuvan ulottuma (border-image-outset) piirtyy
+   * laatikon ulkopuolelle kasvattamatta vieritysaluetta, ja ikkuna leikkaa
+   * ylimenevän osan. */
   .md-footer-meta {
     position: relative;
-  }
-
-  .md-footer-meta::before,
-  .md-footer-meta::after {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    background-color: var(--jyu-footer-bg);
-    content: "";
+    border-image: linear-gradient(var(--jyu-footer-bg) 0 0) fill 0 / 0 / 0 100vw 0 0;
   }
 
   .md-footer-meta::before {
+    position: absolute;
+    top: 0;
     right: 100%;
+    bottom: 0;
     width: calc(var(--jyu-footer-pad) - var(--jyu-hair) + var(--jyu-footer-ext));
-  }
-
-  .md-footer-meta::after {
-    left: 100%;
-    width: var(--jyu-footer-pad);
+    background-color: var(--jyu-footer-bg);
+    content: "";
   }
 
   /* Alatunnisteen ruudukot täyttävät levyn kuten sisällön ruudukko
