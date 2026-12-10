@@ -110,10 +110,13 @@
         data-steps on tekstikoon portaat prosentteina (100 = oletus, ei
         tallennu). data-font on tallennettava tunnus (tyhjä = oletus, ei
         tallennu), data-short painikkeen vihjeessä näkyvä nimi. Paneelissa on
-        koon säätörivi, kirjasinlista ja pikanäppäinten kytkin, joten se ei
-        ole pelkkä listbox vaan ei-modaalinen dialogi (aria-haspopup="dialog",
-        role="dialog"). Kytkin poistaa yhden näppäimen oikotiet käytöstä
-        (WCAG 2.1.4): esto assets/js/keys.js, tallennus fontmenu.js. -#}
+        koon säätörivi, kirjasinlista ja kaksi kytkintä, joten se ei ole
+        pelkkä listbox vaan ei-modaalinen dialogi (aria-haspopup="dialog",
+        role="dialog"). Kapea teksti rajaa leipätekstin rivit (WCAG 1.4.8:
+        lukija voi valita enintään 80 merkin rivit): säännöt typography.css,
+        tallennus fontmenu.js. Pikanäppäimet-kytkin poistaa yhden näppäimen
+        oikotiet käytöstä (WCAG 2.1.4): esto assets/js/keys.js, tallennus
+        fontmenu.js. -#}
     <div class="md-header__option jyu-font" data-md-component="jyu-font" data-steps="90 100 110 120 135 150 175">
       <button type="button" class="jyu-font__button" id="jyu-font-button"
               title="Leipäteksti: Serif, 100 %" aria-label="Leipäteksti: Serif, 100 %"
@@ -150,9 +153,17 @@
           </li>
         </ul>
         <div class="jyu-font__extra">
-          <button type="button" class="jyu-font__keys" role="switch" aria-checked="true"
+          <button type="button" class="jyu-font__narrow jyu-font__switch" role="switch" aria-checked="false"
+                  aria-describedby="jyu-font-narrow-help">
+            <span class="jyu-font__switch-label">Kapea teksti</span>
+            <span class="jyu-font__track" aria-hidden="true"><span class="jyu-font__knob"></span></span>
+          </button>
+          <p class="jyu-font__help" id="jyu-font-narrow-help">Rajaa tekstirivit noin 70 merkkiin. Koodi pysyy täysleveänä.</p>
+        </div>
+        <div class="jyu-font__extra">
+          <button type="button" class="jyu-font__keys jyu-font__switch" role="switch" aria-checked="true"
                   aria-describedby="jyu-font-keys-help">
-            <span class="jyu-font__keys-label">Pikanäppäimet</span>
+            <span class="jyu-font__switch-label">Pikanäppäimet</span>
             <span class="jyu-font__track" aria-hidden="true"><span class="jyu-font__knob"></span></span>
           </button>
           <p class="jyu-font__help" id="jyu-font-keys-help">N ja P vaihtavat sivua, B piilottaa valikon ja / avaa haun.</p>
@@ -161,8 +172,9 @@
     </div>
     {#- Tallennetut valinnat käyttöön ennen sisällön piirtämistä, kuten teeman
         palettiskripti alla; muuten teksti välähtäisi tai hyppäisi. Vain
-        valikossa oleva tunnus ja data-stepsin porras kelpaavat. -#}
-    <script>try{var b=document.body,f=localStorage.getItem("jyu-font"),k=localStorage.getItem("jyu-text-size");if(f&&document.querySelector('.jyu-font__item[data-font="'+f+'"]'))b.setAttribute("data-jyu-font",f);if(k&&document.querySelector(".jyu-font").dataset.steps.split(" ").indexOf(k)>=0)b.style.setProperty("--jyu-text-scale",k/100)}catch(e){}</script>
+        valikossa oleva tunnus, data-stepsin porras ja kapean tekstin "on"
+        kelpaavat. -#}
+    <script>try{var b=document.body,f=localStorage.getItem("jyu-font"),k=localStorage.getItem("jyu-text-size");if(f&&document.querySelector('.jyu-font__item[data-font="'+f+'"]'))b.setAttribute("data-jyu-font",f);if(k&&document.querySelector(".jyu-font").dataset.steps.split(" ").indexOf(k)>=0)b.style.setProperty("--jyu-text-scale",k/100);if(localStorage.getItem("jyu-narrow")==="on")document.documentElement.setAttribute("data-jyu-narrow","on")}catch(e){}</script>
     {% if config.theme.palette %}
       {% if not config.theme.palette is mapping %}
         {% include "partials/palette.html" %}

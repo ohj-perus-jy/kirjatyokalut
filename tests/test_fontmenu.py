@@ -384,8 +384,8 @@ def test_the_menu_works_from_the_keyboard(browser, base_url):
 
 def test_tab_goes_through_the_panel_and_out(browser, base_url):
     """Sarkain kulkee koon napeista valittuun kirjasimeen ja takaisin.
-    Listasta eteenpäin tulee pikanäppäinten kytkin; siitä kohdistus lähtee
-    valikosta, ja paneeli sulkeutuu."""
+    Listasta eteenpäin tulevat kapean tekstin ja pikanäppäinten kytkimet;
+    jälkimmäisestä kohdistus lähtee valikosta, ja paneeli sulkeutuu."""
     page, errors = open_page(browser, base_url)
     page.focus(".jyu-font__button")
     page.keyboard.press("ArrowDown")
@@ -398,6 +398,8 @@ def test_tab_goes_through_the_panel_and_out(browser, base_url):
     for _ in range(3):
         page.keyboard.press("Tab")
     assert active(page) == ""
+    page.keyboard.press("Tab")
+    assert active(page) == "jyu-font__narrow"
     page.keyboard.press("Tab")
     assert active(page) == "jyu-font__keys"
     page.keyboard.press("Tab")
@@ -649,10 +651,11 @@ def test_the_switch_works_from_the_keyboard_and_shows_its_state(browser, base_ur
     page.focus(".jyu-font__button")
     page.keyboard.press("ArrowDown")
     page.keyboard.press("Tab")
+    page.keyboard.press("Tab")
     assert active(page) == "jyu-font__keys"
     ring = page.evaluate("getComputedStyle(document.activeElement).outlineStyle")
     assert ring != "none"
-    knob = "document.querySelector('.jyu-font__knob').getBoundingClientRect().left"
+    knob = "document.querySelector('.jyu-font__keys .jyu-font__knob').getBoundingClientRect().left"
     on = page.evaluate(knob)
     page.keyboard.press("Space")
     assert page.get_attribute(KEYS, "aria-checked") == "false"
@@ -660,3 +663,191 @@ def test_the_switch_works_from_the_keyboard_and_shows_its_state(browser, base_ur
     assert page.evaluate(knob) < on - 4
     assert errors == []
     page.close()
+
+
+NARROW = ".jyu-font__narrow"
+NARROW_KEY = "jyu-narrow"
+WIDE = {"width": 1920, "height": 900}
+# Leipätekstin rivin enimmäisleveys kytkin päällä, elementin omina em:inä.
+CAP = 34
+
+# Koesivun (osa1/kapea.md) lohkojen leveydet. em on leveys elementin omalla
+# kirjasinkoolla; laatikosta myös sisällön leveys ilman täytettä ja reunaa.
+WIDTHS = """() => {
+    const measure = (selector) => {
+        const element = document.querySelector(`.md-content__inner ${selector}`)
+        const style = getComputedStyle(element)
+        const width = element.getBoundingClientRect().width
+        const inner = width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+            - parseFloat(style.borderLeftWidth) - parseFloat(style.borderRightWidth)
+        return {px: width, em: width / parseFloat(style.fontSize), inner}
+    }
+    const box = s => document.querySelector(s).getBoundingClientRect()
+    return {
+        text: measure('> p'),
+        code: measure('> .highlight'),
+        item: measure('> ol > li:nth-child(1)'),
+        code_item: measure('> ol > li:nth-child(2)'),
+        item_code: measure('> ol > li:nth-child(2) .highlight'),
+        box: measure('> .admonition:not(:has(.highlight))'),
+        box_text: measure('> .admonition:not(:has(.highlight)) > p:not(.admonition-title)'),
+        code_box: measure('> .admonition:has(.highlight)'),
+        code_box_text: measure('> .admonition:has(.highlight) > p:not(.admonition-title)'),
+        table: measure('table'),
+        heading: measure('> h2'),
+        content: box('.md-content__inner').left,
+        toc: box('.md-sidebar--secondary').left,
+        column: box('.md-content__inner').width,
+        height: document.documentElement.scrollHeight,
+    }
+}"""
+
+
+def narrow_attr(page) -> str | None:
+    return page.evaluate("document.documentElement.getAttribute('data-jyu-narrow')")
+
+
+def test_the_narrow_switch_caps_the_text_lines(browser, base_url):
+    """Leveällä näytöllä rivit ovat yli sata merkkiä pitkiä. Kytkin "Kapea
+    teksti" rajaa kappaleet ja luettelot 34 em:ään (noin 70 merkkiä), mutta
+    koodi, taulukot ja otsikot pysyvät palstan levyisinä, eikä palsta tai
+    sisällysluettelo liiku. Luettelokohta ja laatikko, joissa on koodia,
+    pysyvät leveinä, ja vain niiden teksti rajataan. Kytkin on oletuksena
+    pois, ja valinta tallentuu."""
+    page, errors = open_page(browser, f"{base_url}/osa1/kapea/", viewport=WIDE)
+    before = page.evaluate(WIDTHS)
+    assert narrow_attr(page) is None
+    assert before["text"]["em"] > 45
+    for key in ("code", "item_code", "code_box", "box", "heading"):
+        assert before[key]["px"] > 0.8 * before["column"], key
+
+    page.click(".jyu-font__button")
+    assert page.get_attribute(NARROW, "role") == "switch"
+    assert page.get_attribute(NARROW, "aria-checked") == "false"
+    assert page.inner_text(NARROW).strip() == "Kapea teksti"
+    help_id = page.get_attribute(NARROW, "aria-describedby")
+    assert "70 merkkiin" in page.inner_text(f"#{help_id}")
+    page.click(NARROW)
+    assert page.is_visible(PANEL)
+    assert page.get_attribute(NARROW, "aria-checked") == "true"
+    assert narrow_attr(page) == "on"
+    assert page.evaluate(f"localStorage.getItem('{NARROW_KEY}')") == "on"
+
+    after = page.evaluate(WIDTHS)
+    for key in ("text", "item", "box_text", "code_box_text"):
+        assert after[key]["em"] == pytest.approx(CAP, abs=0.05), key
+    # Laatikko ilman koodia on tekstinsä levyinen.
+    assert after["box"]["inner"] == pytest.approx(after["box_text"]["px"], abs=0.5)
+    for key in ("code", "code_item", "item_code", "code_box", "table", "heading",
+                "content", "toc", "column"):
+        assert after[key] == before[key], key
+    assert after["height"] > before["height"]
+    assert errors == []
+
+
+def test_the_narrow_text_is_remembered_before_the_script(browser, base_url):
+    """Tallennettu valinta on voimassa jo ennen fontmenu.js:ää (header.html:n
+    inline-skripti), joten rivit eivät lyhene vasta sivun latauduttua."""
+    page, errors = open_page(
+        browser, f"{base_url}/osa1/kapea/", viewport=WIDE,
+        init_script=f"localStorage.setItem('{NARROW_KEY}', 'on')")
+    page.route("**/fontmenu.js", lambda route: route.abort())
+    page.reload(wait_until="domcontentloaded")
+    assert narrow_attr(page) == "on"
+    assert page.evaluate(WIDTHS)["text"]["em"] == pytest.approx(CAP, abs=0.05)
+    assert errors == []
+
+
+def test_switching_the_narrow_text_off_forgets_the_choice(browser, base_url):
+    """Oletus (pois) ei tallennu: attribuutti ja tallennus poistuvat ja sivu
+    on entisensä. Tuntematon tallennettu arvo ei kytke mitään."""
+    page, errors = open_page(
+        browser, f"{base_url}/osa1/kapea/", viewport=WIDE,
+        init_script=f"if (!sessionStorage.getItem('set')) {{"
+                    f" localStorage.setItem('{NARROW_KEY}', 'on');"
+                    f" sessionStorage.setItem('set', '1') }}")
+    page.click(".jyu-font__button")
+    assert page.get_attribute(NARROW, "aria-checked") == "true"
+    page.click(NARROW)
+    assert page.get_attribute(NARROW, "aria-checked") == "false"
+    assert narrow_attr(page) is None
+    assert page.evaluate(f"localStorage.getItem('{NARROW_KEY}')") is None
+    assert page.evaluate(WIDTHS)["text"]["em"] > 45
+
+    page.evaluate(f"localStorage.setItem('{NARROW_KEY}', 'kapea')")
+    page.reload(wait_until="load")
+    assert narrow_attr(page) is None
+    page.click(".jyu-font__button")
+    assert page.get_attribute(NARROW, "aria-checked") == "false"
+    assert errors == []
+
+
+def test_the_reading_position_stays_when_the_text_narrows(browser, base_url):
+    """Kytkin pidentää yläpuolista tekstiä, joten luettava kappale pidetään
+    paikallaan yläpalkin alla kuten kokoa vaihdettaessa."""
+    page, errors = open_page(browser, f"{base_url}/osa1/kapea/",
+                             viewport={"width": 1920, "height": 500})
+    header = page.evaluate("document.querySelector('.md-header').getBoundingClientRect().bottom")
+    paragraphs = page.locator(".md-content__inner > p")
+    target = paragraphs.nth(3)  # otsikon Lisää tekstiä jälkeen, alla riittävästi sivua
+    top = lambda: target.evaluate("e => e.getBoundingClientRect().top")
+    page.evaluate(f"window.scrollBy(0, {top() - header})")
+    scrolled = page.evaluate("scrollY")
+    assert scrolled > 0
+    assert top() == pytest.approx(header, abs=1)
+
+    page.click(".jyu-font__button")
+    page.click(NARROW)
+    assert page.evaluate("scrollY") > scrolled + 50
+    assert top() == pytest.approx(header, abs=2)
+    page.click(NARROW)
+    assert page.evaluate("scrollY") == pytest.approx(scrolled, abs=2)
+    assert top() == pytest.approx(header, abs=2)
+    assert errors == []
+
+
+def test_narrow_text_follows_the_text_size(browser, base_url):
+    """Raja on em-yksiköissä, joten rivin merkkimäärä pysyy samana tekstin
+    kokoa vaihdettaessa: suuremmalla tekstillä rivi on pikseleinä leveämpi."""
+    page, errors = open_page(
+        browser, f"{base_url}/osa1/kapea/", viewport=WIDE,
+        init_script=f"localStorage.setItem('{NARROW_KEY}', 'on')")
+    before = page.evaluate(WIDTHS)["text"]
+    page.click(".jyu-font__button")
+    page.click(UP)
+    after = page.evaluate(WIDTHS)["text"]
+    assert after["em"] == pytest.approx(CAP, abs=0.05)
+    assert after["px"] == pytest.approx(1.1 * before["px"], rel=1e-3)
+    assert errors == []
+
+
+def test_paper_ignores_the_narrow_text(browser, base_url):
+    """Kytkin koskee vain ruutua: paperilla rivin pituuden määrää arkki."""
+    page, errors = open_page(
+        browser, f"{base_url}/osa1/kapea/", viewport=WIDE,
+        init_script=f"localStorage.setItem('{NARROW_KEY}', 'on')")
+    assert page.evaluate(WIDTHS)["text"]["em"] == pytest.approx(CAP, abs=0.05)
+    page.emulate_media(media="print")
+    widths = page.evaluate(WIDTHS)
+    assert widths["text"]["px"] == pytest.approx(widths["heading"]["px"], abs=1)
+    assert widths["text"]["em"] > 45
+    assert errors == []
+
+
+def test_the_narrow_switch_works_from_the_keyboard(browser, base_url):
+    """Sarkain vie kirjasinlistasta kytkimeen, välilyönti kytkee, kohdistus
+    näkyy renkaana ja tila nupin paikasta (WCAG 2.4.7, 1.4.1)."""
+    page, errors = open_page(browser, f"{base_url}/osa1/kapea/", viewport=WIDE)
+    page.focus(".jyu-font__button")
+    page.keyboard.press("ArrowDown")
+    page.keyboard.press("Tab")
+    assert active(page) == "jyu-font__narrow"
+    assert page.evaluate("getComputedStyle(document.activeElement).outlineStyle") != "none"
+    knob = f"document.querySelector('{NARROW} .jyu-font__knob').getBoundingClientRect().left"
+    off = page.evaluate(knob)
+    page.keyboard.press("Space")
+    assert page.get_attribute(NARROW, "aria-checked") == "true"
+    assert narrow_attr(page) == "on"
+    page.wait_for_timeout(300)
+    assert page.evaluate(knob) > off + 4
+    assert errors == []

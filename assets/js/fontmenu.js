@@ -14,9 +14,13 @@
  * valinnat kerrotaan sen aria-labelissa ja teeman vihjeessä
  * (content.tooltips) (kohdan data-short ja koko), ks. hint.
  *
- * Listan alla on pikanäppäinten kytkin (role="switch"): pois kytkettynä
- * html-elementillä on data-jyu-keys="off", josta assets/js/keys.js estää yhden
- * näppäimen oikotiet. Valinta tallentuu ("jyu-keys"); oletus (päällä) ei. */
+ * Listan alla on kaksi kytkintä (role="switch"). Kapea teksti: päällä
+ * html-elementillä on data-jyu-narrow="on", josta typography.css rajaa
+ * leipätekstin rivit; valinta tallentuu ("jyu-narrow"), oletus (pois) ei, ja
+ * tallennetun valinnan lukee sivun alussa sama inline-skripti. Pikanäppäimet:
+ * pois kytkettynä html-elementillä on data-jyu-keys="off", josta
+ * assets/js/keys.js estää yhden näppäimen oikotiet. Valinta tallentuu
+ * ("jyu-keys"); oletus (päällä) ei. */
 
 (() => {
   "use strict";
@@ -24,6 +28,7 @@
   const FONT_KEY = "jyu-font";
   const SIZE_KEY = "jyu-text-size";
   const KEYS_KEY = "jyu-keys";
+  const NARROW_KEY = "jyu-narrow";
 
   const root = document.querySelector("[data-md-component=jyu-font]");
   if (!root) return;
@@ -35,6 +40,7 @@
   const steppers = [...root.querySelectorAll(".jyu-font__step")];
   const reset = root.querySelector(".jyu-font__reset");
   const keys = root.querySelector(".jyu-font__keys");
+  const narrow = root.querySelector(".jyu-font__narrow");
   const steps = (root.dataset.steps || "100").split(" ").map(Number);
   if (!button || !panel || !list || !items.length || !reset) return;
 
@@ -133,7 +139,8 @@
     describe();
   };
 
-  /* Lukukohta pysyy paikallaan: ennen koon vaihtoa haetaan syvin tekstilohko,
+  /* Lukukohta pysyy paikallaan: ennen koon tai rivin pituuden vaihtoa haetaan
+   * syvin tekstilohko,
    * joka näkyy yläpalkin alareunassa, ja vaihdon jälkeen sivua vieritetään
    * niin, että lohkon sama kohta on taas siinä. Kokonaan näkyvästä lohkosta
    * pidetään paikallaan yläreuna. Ilman tätä yläpuolinen teksti kasvaisi tai
@@ -301,6 +308,24 @@
       applyKeys(on);
     });
     applyKeys(stored(KEYS_KEY) !== "off");
+  }
+
+  /* Kapea teksti päälle tai pois. Rivien lyheneminen pidentää yläpuolista
+   * tekstiä, joten lukukohta pidetään paikallaan kuten kokoa vaihdettaessa. */
+  const applyNarrow = (on) => {
+    if (on) document.documentElement.setAttribute("data-jyu-narrow", "on");
+    else document.documentElement.removeAttribute("data-jyu-narrow");
+    narrow.setAttribute("aria-checked", String(on));
+  };
+  if (narrow) {
+    narrow.addEventListener("click", () => {
+      const on = narrow.getAttribute("aria-checked") !== "true";
+      const restore = keepReading();
+      store(NARROW_KEY, on ? "on" : "");
+      applyNarrow(on);
+      restore();
+    });
+    applyNarrow(stored(NARROW_KEY) === "on");
   }
 
   /* Alkutila: bodyn attribuutti ja muuttuja ovat jo asetettu, tässä vihje,
