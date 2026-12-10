@@ -272,6 +272,27 @@ def browser(playwright_api):
     instance.close()
 
 
+@pytest.fixture(autouse=True)
+def close_leftover_pages(request):
+    """Sulkee testin jälkeen sivut, jotka se jätti auki.
+
+    Selain on koko ajon yhteinen, ja jokainen sivu on oma prosessinsa: kun
+    testit jättivät sivunsa auki, ajon lopussa oli yli 80 selainprosessia ja
+    noin 4 Gt muistia, ja CI-kone tappoi Playwrightin ajurin kesken ajon.
+    Suljetaan vain testin aikana avatut kontekstit: moduulin ja istunnon
+    yhteiset sivut (scope="module") on avattu ennen tätä ja jäävät auki.
+    """
+    if "browser" not in request.fixturenames:
+        yield
+        return
+    shared = request.getfixturevalue("browser")
+    before = set(shared.contexts)
+    yield
+    for context in shared.contexts:
+        if context not in before:
+            context.close()
+
+
 @dataclass
 class PrintPage:
     """Avattu /tulosta/, jolta selain on koonnut kirjan ja pyytänyt tulostusta."""
