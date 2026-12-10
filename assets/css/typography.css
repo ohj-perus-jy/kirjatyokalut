@@ -227,34 +227,3 @@ body[data-jyu-font="literata"] .md-content__inner {
 [data-md-color-scheme="slate"] .md-tooltip2__inner {
   border: 0.05rem solid var(--md-default-fg-color--lightest);
 }
-
-/* Kapea teksti (lukuasetusten kytkin, header.html ja fontmenu.js): leveällä
- * näytöllä palsta on 50–56 em ja rivillä yli sata merkkiä. Kytkin rajaa
- * leipätekstin 34 em:ään eli noin 70 merkkiin (WCAG 1.4.8: lukija voi valita
- * enintään 80 merkin rivit). Oletuksena palsta on leveä, koska kirjan
- * koodilohkoista vain kolmannes mahtuu 34 em:ään vierimättä: siksi raja on
- * tekstilohkoilla eikä palstalla, ja koodi, välilehdet, taulukot, kuvat,
- * otsikot ja tehtäväkortit pysyvät palstan levyisinä. Luettelokohta ja
- * laatikko rajataan vain, jos niissä ei ole leveää sisältöä; muuten ne
- * pysyvät leveinä ja vain niiden kappaleet rajataan. Laatikon raja on
- * tekstin 34 em sekä laatikon täyte ja reunat (admonitions.css).
- *
- * Raja on em-yksiköissä, joten merkkimäärä pysyy samana tekstin kokoa
- * vaihdettaessa. Palsta ja sisällysluettelo eivät liiku: teksti alkaa
- * samasta reunasta ja tyhjä tila jää palstan oikeaan laitaan. Vain ruudulla;
- * paperilla rivin pituuden määrää arkki. Selain, joka ei tunne :has()-
- * valitsinta, jättää luettelot ja laatikot leveiksi. */
-@media screen {
-  [data-jyu-narrow="on"] .md-content__inner :is(p:not(.admonition-title), dd, dt, blockquote) {
-    max-width: 34em;
-  }
-
-  [data-jyu-narrow="on"] .md-content__inner li:not(:has(.highlight, pre, table, .tabbed-set)) {
-    max-width: 34em;
-  }
-
-  [data-jyu-narrow="on"] .md-content__inner
-    > :is(.admonition, details):not(:has(.highlight, pre, table, .tabbed-set)) {
-    max-width: calc(34em + 1.7rem);
-  }
-}

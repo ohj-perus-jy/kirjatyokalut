@@ -668,7 +668,7 @@ def test_the_switch_works_from_the_keyboard_and_shows_its_state(browser, base_ur
 NARROW = ".jyu-font__narrow"
 NARROW_KEY = "jyu-narrow"
 WIDE = {"width": 1920, "height": 900}
-# Leipätekstin rivin enimmäisleveys kytkin päällä, elementin omina em:inä.
+# Palstan enimmäisleveys kytkin päällä, leipätekstin em:inä.
 CAP = 34
 
 # Koesivun (osa1/kapea.md) lohkojen leveydet. em on leveys elementin omalla
@@ -707,15 +707,45 @@ def narrow_attr(page) -> str | None:
     return page.evaluate("document.documentElement.getAttribute('data-jyu-narrow')")
 
 
-def test_the_narrow_switch_caps_the_text_lines(browser, base_url):
+# Kiskon, palstan ja sisällysluettelon paikat. left ja right ovat tyhjä tila
+# ryhmän kummallakin puolella; rail_gap ja toc_gap tekstin etäisyydet kiskosta
+# ja luettelosta rem-yksiköissä (--jyu-margin on 1,6).
+PLACES = """() => {
+    const box = s => document.querySelector(s).getBoundingClientRect()
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
+    const window_right = box('.md-header').right
+    const rail = box('.md-sidebar--primary'), toc = box('.md-sidebar--secondary')
+    const text = box('.md-content__inner')
+    return {
+        left: rail.left, right: window_right - toc.right,
+        rail_gap: (text.left - rail.right) / rem, toc_gap: (toc.left - text.right) / rem,
+        text_left: text.left, toc_left: toc.left,
+        controls: box('.jyu-print-button').right
+            + parseFloat(getComputedStyle(document.querySelector('.jyu-print-button')).marginRight)
+            - box('.md-sidebar--secondary .md-nav__list').right,
+        footer_text: box('.md-copyright').left - text.left,
+        // Kiskon ja levyn reunan liu'ut (layout.css); muut siirtymät, kuten
+        // kytkimen nuppi, eivät kuulu tähän.
+        moving: document.getAnimations().filter(a => a.transitionProperty
+            && (a.effect.target === document.body || a.effect.target === document.querySelector('.md-sidebar--primary')))
+            .map(a => `${a.effect.target.localName}:${a.transitionProperty}`),
+        overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    }
+}"""
+
+
+def test_the_narrow_switch_narrows_the_whole_page(browser, base_url):
     """Leveällä näytöllä rivit ovat yli sata merkkiä pitkiä. Kytkin "Kapea
-    teksti" rajaa kappaleet ja luettelot 34 em:ään (noin 70 merkkiä), mutta
-    koodi, taulukot ja otsikot pysyvät palstan levyisinä, eikä palsta tai
-    sisällysluettelo liiku. Luettelokohta ja laatikko, joissa on koodia,
-    pysyvät leveinä, ja vain niiden teksti rajataan. Kytkin on oletuksena
-    pois, ja valinta tallentuu."""
+    teksti" kaventaa koko palstan 34 em:ään (noin 70 merkkiä): kappaleet,
+    luettelot, laatikot, otsikot ja myös koodin ja taulukot. Valikko ja
+    sisällysluettelo siirtyvät palstan viereen ja ryhmä keskitetään, kuten
+    Wikipedian leveysvalinnassa: tyhjä tila jakautuu tasan reunoille eikä
+    jää tekstin ja luettelon väliin. Yläpalkin painikkeet ja alatunnisteen
+    nuolet siirtyvät mukana. Leveä koodi vierii omassa laatikossaan, sivu
+    ei. Tila vaihtuu kerralla, ilman liukua. Kytkin on oletuksena pois, ja
+    valinta tallentuu."""
     page, errors = open_page(browser, f"{base_url}/osa1/kapea/", viewport=WIDE)
-    before = page.evaluate(WIDTHS)
+    before, places = page.evaluate(WIDTHS), page.evaluate(PLACES)
     assert narrow_attr(page) is None
     assert before["text"]["em"] > 45
     for key in ("code", "item_code", "code_box", "box", "heading"):
@@ -726,22 +756,139 @@ def test_the_narrow_switch_caps_the_text_lines(browser, base_url):
     assert page.get_attribute(NARROW, "aria-checked") == "false"
     assert page.inner_text(NARROW).strip() == "Kapea teksti"
     help_id = page.get_attribute(NARROW, "aria-describedby")
-    assert "70 merkkiin" in page.inner_text(f"#{help_id}")
+    help_text = page.inner_text(f"#{help_id}")
+    assert help_text == "Kaventaa palstan noin 70 merkin levyiseksi."
     page.click(NARROW)
+    narrow = page.evaluate(PLACES)
+    assert narrow["moving"] == []
     assert page.is_visible(PANEL)
     assert page.get_attribute(NARROW, "aria-checked") == "true"
     assert narrow_attr(page) == "on"
     assert page.evaluate(f"localStorage.getItem('{NARROW_KEY}')") == "on"
 
     after = page.evaluate(WIDTHS)
-    for key in ("text", "item", "box_text", "code_box_text"):
-        assert after[key]["em"] == pytest.approx(CAP, abs=0.05), key
-    # Laatikko ilman koodia on tekstinsä levyinen.
-    assert after["box"]["inner"] == pytest.approx(after["box_text"]["px"], abs=0.5)
-    for key in ("code", "code_item", "item_code", "code_box", "table", "heading",
-                "content", "toc", "column"):
-        assert after[key] == before[key], key
+    assert after["text"]["em"] == pytest.approx(CAP, abs=0.05)
+    for key in ("text", "code", "box", "code_box", "heading"):
+        assert after[key]["px"] == pytest.approx(after["column"], abs=0.5), key
+    for key in ("item", "code_item", "item_code", "box_text", "code_box_text"):
+        assert after[key]["px"] < after["column"], key
+    assert after["table"]["px"] <= after["column"]
     assert after["height"] > before["height"]
+    # Ryhmä on keskellä ja tiiviimpi: reunoille jää enemmän tilaa kuin
+    # ennen, yhtä paljon kummallekin (pyöristyksen jäännös alle 8 px), ja
+    # teksti on kiskosta ja luettelosta saman marginaalin päässä.
+    assert narrow["left"] > places["left"] + 100
+    assert narrow["left"] == pytest.approx(narrow["right"], abs=8)
+    assert narrow["toc_gap"] == pytest.approx(1.6, abs=0.01)
+    assert 1.6 - 0.01 <= narrow["rail_gap"] < 2.1
+    assert narrow["controls"] == pytest.approx(0, abs=1)
+    assert narrow["footer_text"] == pytest.approx(places["footer_text"], abs=8)
+    assert not narrow["overflow"]
+    # Pitkä koodirivi vierii lohkossaan.
+    assert page.evaluate(
+        "(code => code.scrollWidth > code.clientWidth)"
+        "(document.querySelector('.md-content__inner > .highlight code'))")
+    assert errors == []
+
+
+def test_hiding_the_rail_does_not_move_the_narrow_text(browser, base_url):
+    """Kapeassa tilassa palsta ei levene piilotetun valikon paikalle: teksti
+    ja sisällysluettelo pysyvät paikallaan ja palsta 34 em:ssä."""
+    page, errors = open_page(
+        browser, f"{base_url}/osa1/kapea/", viewport=WIDE, reduced_motion="reduce",
+        init_script=f"localStorage.setItem('{NARROW_KEY}', 'on')")
+    before = page.evaluate(PLACES)
+    page.keyboard.press("b")
+    assert page.evaluate("document.documentElement.getAttribute('data-jyu-rail')") == "hidden"
+    after = page.evaluate(PLACES)
+    assert after["text_left"] == before["text_left"]
+    assert after["toc_left"] == before["toc_left"]
+    assert page.evaluate(WIDTHS)["text"]["em"] == pytest.approx(CAP, abs=0.05)
+    page.keyboard.press("b")
+    assert errors == []
+
+
+@pytest.mark.parametrize("width, size", [(1180, 120), (1280, 120), (1440, 150), (1600, 175)])
+def test_narrow_text_fits_when_the_window_is_not_wide_enough(browser, base_url, width, size):
+    """Kun 34 em, kisko ja luettelo eivät mahdu ikkunaan (kapea ikkuna tai
+    suuri teksti), kisko on reunassa ja palsta on niin leveä kuin mahtuu,
+    enintään 34 em, samoin marginaalein kuin muutenkin. Sivu ei vieri
+    sivusuunnassa."""
+    page, errors = open_page(
+        browser, f"{base_url}/osa1/kapea/", viewport={"width": width, "height": 800},
+        init_script=f"localStorage.setItem('{NARROW_KEY}', 'on');"
+                    f"localStorage.setItem('{SIZE_KEY}', '{size}')")
+    places, widths = page.evaluate(PLACES), page.evaluate(WIDTHS)
+    assert widths["text"]["em"] <= CAP + 0.05
+    assert widths["text"]["em"] > 20
+    assert widths["column"] == pytest.approx(widths["text"]["px"], abs=0.5)
+    assert places["left"] < 12
+    assert places["toc_gap"] == pytest.approx(1.6, abs=0.01)
+    assert 1.6 - 0.01 <= places["rail_gap"] < 2.1
+    assert not places["overflow"]
+    assert errors == []
+
+
+@pytest.mark.parametrize("width", [1180, 1440, 2560])
+def test_narrow_text_centres_the_page_at_any_desktop_width(browser, base_url, width):
+    """Ryhmä on keskellä aina kun se mahtuu, 11 tuuman iPadista (1180 px)
+    leveään näyttöön: reunoilla on yhtä paljon tilaa ja teksti on kiskon ja
+    luettelon vieressä."""
+    page, errors = open_page(
+        browser, f"{base_url}/osa1/kapea/", viewport={"width": width, "height": 800},
+        init_script=f"localStorage.setItem('{NARROW_KEY}', 'on')")
+    places, widths = page.evaluate(PLACES), page.evaluate(WIDTHS)
+    assert widths["text"]["em"] == pytest.approx(CAP, abs=0.05)
+    assert widths["column"] == pytest.approx(widths["text"]["px"], abs=0.5)
+    assert places["left"] > 0
+    assert places["left"] == pytest.approx(places["right"], abs=8)
+    assert places["toc_gap"] == pytest.approx(1.6, abs=0.01)
+    assert 1.6 - 0.01 <= places["rail_gap"] < 2.1
+    assert places["moving"] == []
+    assert not places["overflow"]
+    assert errors == []
+
+
+@pytest.mark.parametrize("width, toc", [(1100, True), (900, False)])
+def test_narrow_text_without_the_rail_is_centred(browser, base_url, width, toc):
+    """Alle 1180 px:n ikkunassa valikko on laatikko. Palsta on silti enintään
+    34 em ja keskellä: sisällysluettelon kanssa (960 px:stä) ne ovat
+    vierekkäin, kapeammalla palsta yksin."""
+    page, errors = open_page(
+        browser, f"{base_url}/osa1/kapea/", viewport={"width": width, "height": 800},
+        init_script=f"localStorage.setItem('{NARROW_KEY}', 'on')")
+    widths = page.evaluate(WIDTHS)
+    assert widths["text"]["em"] == pytest.approx(CAP, abs=0.05)
+    assert widths["column"] == pytest.approx(widths["text"]["px"], abs=0.5)
+    edges = page.evaluate("""() => {
+        const box = s => document.querySelector(s).getBoundingClientRect()
+        const text = box('.md-content__inner'), toc = box('.md-sidebar--secondary')
+        const visible = matchMedia('(min-width: 60em)').matches
+        const grid = box('.md-main__inner')
+        return {left: grid.left, right: box('.md-header').right - grid.right,
+                toc: visible, gap: visible ? toc.left - text.right : 0,
+                overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth}
+    }""")
+    assert edges["toc"] == toc
+    assert edges["left"] > 50
+    assert edges["left"] == pytest.approx(edges["right"], abs=1)
+    assert edges["gap"] < 40
+    assert not edges["overflow"]
+    assert errors == []
+
+
+def test_a_phone_is_as_before_with_narrow_text(browser, base_url):
+    """Puhelimessa palsta on jo kapeampi kuin 34 em, joten kytkin ei muuta
+    mitään."""
+    page, errors = open_page(browser, f"{base_url}/osa1/kapea/",
+                             viewport={"width": 400, "height": 800})
+    before = page.evaluate(WIDTHS)
+    page.evaluate(f"localStorage.setItem('{NARROW_KEY}', 'on')")
+    page.reload(wait_until="load")
+    assert narrow_attr(page) == "on"
+    after = page.evaluate(WIDTHS)
+    for key in ("text", "code", "content", "column", "height"):
+        assert after[key] == before[key], key
     assert errors == []
 
 
@@ -815,6 +962,7 @@ def test_narrow_text_follows_the_text_size(browser, base_url):
     before = page.evaluate(WIDTHS)["text"]
     page.click(".jyu-font__button")
     page.click(UP)
+    assert page.evaluate(PLACES)["moving"] == []
     after = page.evaluate(WIDTHS)["text"]
     assert after["em"] == pytest.approx(CAP, abs=0.05)
     assert after["px"] == pytest.approx(1.1 * before["px"], rel=1e-3)
@@ -843,7 +991,9 @@ def test_the_narrow_switch_works_from_the_keyboard(browser, base_url):
     page.keyboard.press("Tab")
     assert active(page) == "jyu-font__narrow"
     assert page.evaluate("getComputedStyle(document.activeElement).outlineStyle") != "none"
-    knob = f"document.querySelector('{NARROW} .jyu-font__knob').getBoundingClientRect().left"
+    # Nupin paikka urassaan: koko valikko siirtyy yläpalkin mukana.
+    knob = (f"(e => e.getBoundingClientRect().left - e.parentElement.getBoundingClientRect().left)"
+            f"(document.querySelector('{NARROW} .jyu-font__knob'))")
     off = page.evaluate(knob)
     page.keyboard.press("Space")
     assert page.get_attribute(NARROW, "aria-checked") == "true"

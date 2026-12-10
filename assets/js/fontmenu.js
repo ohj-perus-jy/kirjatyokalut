@@ -15,8 +15,8 @@
  * (content.tooltips) (kohdan data-short ja koko), ks. hint.
  *
  * Listan alla on kaksi kytkintä (role="switch"). Kapea teksti: päällä
- * html-elementillä on data-jyu-narrow="on", josta typography.css rajaa
- * leipätekstin rivit; valinta tallentuu ("jyu-narrow"), oletus (pois) ei, ja
+ * html-elementillä on data-jyu-narrow="on", josta layout.css kaventaa
+ * palstan ja koko sivun; valinta tallentuu ("jyu-narrow"), oletus (pois) ei, ja
  * tallennetun valinnan lukee sivun alussa sama inline-skripti. Pikanäppäimet:
  * pois kytkettynä html-elementillä on data-jyu-keys="off", josta
  * assets/js/keys.js estää yhden näppäimen oikotiet. Valinta tallentuu
@@ -167,11 +167,26 @@
     };
   };
 
+  /* Asettelun muutos kerralla: kiskon ja levyn reunan liu'ut (layout.css)
+   * kuuluvat valikon piilotukseen. Kapean tekstin kytkin ja kapeassa tilassa
+   * myös tekstin koko siirtävät kiskoa ja levyä, ja liukuessaan ne
+   * kulkisivat eri tahtiin kuin palsta ja sisällysluettelo, jotka hyppäävät.
+   * Liu'ut ovat pois päältä (data-jyu-still), kunnes uudet tyylit on
+   * laskettu. */
+  const still = (change) => {
+    const html = document.documentElement;
+    html.setAttribute("data-jyu-still", "");
+    change();
+    void getComputedStyle(document.body).getPropertyValue("--jyu-levy-left");
+    void document.body.offsetWidth;
+    html.removeAttribute("data-jyu-still");
+  };
+
   const resize = (value) => {
     if (!steps.includes(value) || value === size) return;
     const restore = keepReading();
     store(SIZE_KEY, value === 100 ? "" : String(value));
-    applySize(value);
+    still(() => applySize(value));
     restore();
   };
 
@@ -313,8 +328,10 @@
   /* Kapea teksti päälle tai pois. Rivien lyheneminen pidentää yläpuolista
    * tekstiä, joten lukukohta pidetään paikallaan kuten kokoa vaihdettaessa. */
   const applyNarrow = (on) => {
-    if (on) document.documentElement.setAttribute("data-jyu-narrow", "on");
-    else document.documentElement.removeAttribute("data-jyu-narrow");
+    still(() => {
+      if (on) document.documentElement.setAttribute("data-jyu-narrow", "on");
+      else document.documentElement.removeAttribute("data-jyu-narrow");
+    });
     narrow.setAttribute("aria-checked", String(on));
   };
   if (narrow) {

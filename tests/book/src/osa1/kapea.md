@@ -5,42 +5,42 @@ SUMMARY.md:ssä, jotta muiden testien laskemat luvut ja lohkot eivät muutu.
 Kappale on niin pitkä, että se täyttää leveän näytön koko palstan ja jakautuu
 usealle riville myös silloin, kun kytkin ei ole päällä.
 
-Toinen pitkä kappale: kytkin rajaa leipätekstin rivit, mutta koodilohkot,
-taulukot ja välilehdet pysyvät palstan levyisinä, koska kapea koodi vierisi
-sivusuunnassa. Tämänkin kappaleen on oltava palstaa pidempi, jotta raja näkyy.
+Toinen pitkä kappale: kytkin kaventaa koko palstan, joten myös koodilohkot,
+taulukot ja laatikot kapenevat, ja pitkä koodirivi vierii omassa lohkossaan.
+Tämänkin kappaleen on oltava palstaa pidempi, jotta raja näkyy.
 
 ```java,noplayground
-IO.println("Koodilohko pysyy palstan levyisenä, vaikka leipäteksti rajataan kapeammaksi.");
+IO.println("Koodilohko on palstan levyinen, ja näin pitkä rivi vierii kapeassa palstassa.");
 ```
 
-1. Luettelon kohta ilman koodia rajataan kuten kappale, ja siksi tässäkin
+1. Luettelon kohta ilman koodia kapenee palstan mukana, ja siksi tässäkin
    on tekstiä niin paljon, että se ei mahdu leveällä näytöllä yhdelle riville
    vaan jakautuu usealle riville kummassakin tilassa.
-2. Kohta, jossa on koodia, pysyy palstan levyisenä:
+2. Kohta, jossa on koodia:
 
     ```java,noplayground
-    IO.println("Luettelon sisällä oleva koodi ei kapene kytkimestä.");
+    IO.println("Luettelon sisällä oleva koodi kapenee kohdan mukana.");
     ```
 
 !!! note "Laatikko ilman koodia"
 
-    Laatikko, jossa ei ole koodia, kapenee tekstin mukana. Tekstiä on niin
+    Laatikko, jossa ei ole koodia, kapenee palstan mukana. Tekstiä on niin
     paljon, että se ei mahdu leveällä näytöllä yhdelle riville vaan jakautuu
     usealle riville kummassakin tilassa.
 
 !!! note "Laatikko, jossa on koodia"
 
-    Laatikon teksti rajataan, mutta laatikko itse pysyy palstan levyisenä,
-    koska siinä on koodia. Tekstiä on niin paljon, että se ei mahdu leveällä
-    näytöllä yhdelle riville.
+    Laatikko, jossa on koodia, kapenee samoin kuin kooditon laatikko.
+    Tekstiä on niin paljon, että se ei mahdu leveällä näytöllä yhdelle
+    riville.
 
     ```java,noplayground
-    IO.println("Laatikon sisällä oleva koodi ei kapene kytkimestä.");
+    IO.println("Laatikon sisällä oleva koodi kapenee laatikon mukana.");
     ```
 
 | Sarake | Toinen sarake | Kolmas sarake |
 |--------|---------------|---------------|
-| Taulukko pysyy palstan levyisenä | eikä sen solujen teksti kapene | kytkimestä |
+| Taulukko on enintään palstan levyinen | ja vierii sivusuunnassa | jos se ei mahdu |
 
 ## Lisää tekstiä
 

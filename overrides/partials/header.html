@@ -112,9 +112,9 @@
         tallennu), data-short painikkeen vihjeessä näkyvä nimi. Paneelissa on
         koon säätörivi, kirjasinlista ja kaksi kytkintä, joten se ei ole
         pelkkä listbox vaan ei-modaalinen dialogi (aria-haspopup="dialog",
-        role="dialog"). Kapea teksti rajaa leipätekstin rivit (WCAG 1.4.8:
-        lukija voi valita enintään 80 merkin rivit): säännöt typography.css,
-        tallennus fontmenu.js. Pikanäppäimet-kytkin poistaa yhden näppäimen
+        role="dialog"). Kapea teksti kaventaa palstan (WCAG 1.4.8: lukija voi
+        valita enintään 80 merkin rivit): säännöt layout.css, tallennus
+        fontmenu.js. Pikanäppäimet-kytkin poistaa yhden näppäimen
         oikotiet käytöstä (WCAG 2.1.4): esto assets/js/keys.js, tallennus
         fontmenu.js. -#}
     <div class="md-header__option jyu-font" data-md-component="jyu-font" data-steps="90 100 110 120 135 150 175">
@@ -158,7 +158,7 @@
             <span class="jyu-font__switch-label">Kapea teksti</span>
             <span class="jyu-font__track" aria-hidden="true"><span class="jyu-font__knob"></span></span>
           </button>
-          <p class="jyu-font__help" id="jyu-font-narrow-help">Rajaa tekstirivit noin 70 merkkiin. Koodi pysyy täysleveänä.</p>
+          <p class="jyu-font__help" id="jyu-font-narrow-help">Kaventaa palstan noin 70 merkin levyiseksi.</p>
         </div>
         <div class="jyu-font__extra">
           <button type="button" class="jyu-font__keys jyu-font__switch" role="switch" aria-checked="true"

@@ -33,14 +33,6 @@
    * 16rem; tekstipalstasta ei lähde pikseliäkään. */
   --jyu-rail: clamp(15rem, 100vw - 62rem - var(--jyu-gap), 16rem);
 
-  /* Kiskon etäisyys ikkunan vasemmasta reunasta. Kun kisko, rako ja
-   * ruudukko (61rem) mahtuvat ja tilaa jää yli, ne keskitetään yhdessä:
-   * ylimääräinen tila jakautuu tasan vasemmalle ja oikealle eikä jää
-   * valikon ja tekstin väliin. Muuten nolla eli kisko reunassa. 50 %
-   * lasketaan käyttöpaikassa: kiinteälle kiskolle ikkunasta, muille sivun
-   * levyisestä isännästä, kummastakin ilman vierityspalkkia. */
-  --jyu-side: max(0px, 50% - (var(--jyu-rail) + var(--jyu-gap) + 61rem) / 2);
-
   /* Sisällysluettelon sarakkeen leveys: kopio teeman .md-sidebar-leveydestä
    * (12.1rem), koska tekstipalstan oikea reuna ja alatunnisteen sisällön
    * leveys lasketaan siitä. Jos teema muuttaa mittaa, tämä on päivitettävä
@@ -52,8 +44,7 @@
    * mitattuna sivun levyisen isännän vasemmasta reunasta (100 % = isännän
    * leveys). Tästä lasketaan pääsisällön ja alatunnisteen oikea täyte.
    * Levy itse (sivun pohja) jatkuu ikkunan oikeaan reunaan: luettelolla ei
-   * ole omaa pohjaa eikä reunaviivaa. */
-  --jyu-levy-right: calc(100% - var(--jyu-side) - var(--jyu-toc));
+   * ole omaa pohjaa eikä reunaviivaa. Määritelty bodyllä, ks. alempana. */
 
   /* Kiskon vierityspalkin väri hiiren ollessa valikon päällä, ks. alempana. */
   --jyu-rail-scrollbar: color-mix(in srgb, var(--md-accent-fg-color) 80%, white);
@@ -70,20 +61,89 @@
   --jyu-hair: 0.9px;
 }
 
-/* Kiskon leveys sekä kiskon ja tekstipalstan reunan sijainnit 4 px:n
- * ruudukkoon (ks. --jyu-hair), alaspäin, jotta kisko ei levene eikä palsta
- * ulotu luettelon alle. Keskitys siirtyy enintään 4 px ja tekstipalsta on
- * 61rem ± muutaman pikselin, mitä ei huomaa. round() on Chromessa
- * 125:stä, Firefoxissa 118:sta ja Safarissa 15.4:stä; vanhemmissa
- * selaimissa sijainnit jäävät pyöristämättä ja viivat voivat olla kahden
- * pikselin levyiset. Prosentti pyöristyksen sisällä ratkeaa vasta
- * käyttöpaikassa, joten sama muuttuja antaa saman tuloksen .md-containerin
- * taustassa, pääsisällön täytteessä ja alatunnisteen marginaalissa. */
+/* Kiskon leveys 4 px:n ruudukkoon (ks. --jyu-hair), alaspäin, jotta kisko
+ * ei levene. round() on Chromessa 125:stä, Firefoxissa 118:sta ja Safarissa
+ * 15.4:stä; vanhemmissa selaimissa sijainnit jäävät pyöristämättä ja viiva
+ * voi olla kahden pikselin levyinen. */
 @supports (width: round(50% + 1px, 4px)) {
   :root {
     --jyu-rail: round(down, clamp(15rem, 100vw - 62rem - var(--jyu-gap), 16rem), 4px);
-    --jyu-side: round(down, max(0px, 50% - (var(--jyu-rail) + var(--jyu-gap) + 61rem) / 2), 4px);
+  }
+}
+
+/* Ruudukko, keskitys ja tekstipalstan oikea reuna. Bodyllä eikä :rootissa,
+ * koska kapean tekstin ruudukko (alla) lasketaan lukijan valitsemasta
+ * tekstikoosta, joka on bodyn muuttuja (--jyu-text-scale, typography.css).
+ *
+ * --jyu-grid on ruudukon (.md-main__inner: tekstipalsta ja
+ * sisällysluettelo) leveys, teeman 61rem.
+ *
+ * --jyu-side on kiskon etäisyys ikkunan vasemmasta reunasta. Kun kisko,
+ * rako ja ruudukko mahtuvat ja tilaa jää yli, ne keskitetään yhdessä:
+ * ylimääräinen tila jakautuu tasan vasemmalle ja oikealle eikä jää valikon
+ * ja tekstin väliin. Muuten nolla eli kisko reunassa. 50 % lasketaan
+ * käyttöpaikassa: kiinteälle kiskolle ikkunasta, muille sivun levyisestä
+ * isännästä, kummastakin ilman vierityspalkkia.
+ *
+ * Sijainnit pyöristetään 4 px:n ruudukkoon (ks. --jyu-hair), alaspäin,
+ * jotta palsta ei ulotu luettelon alle. Keskitys siirtyy enintään 4 px ja
+ * tekstipalsta on ruudukon levyinen ± muutaman pikselin, mitä ei huomaa.
+ * Prosentti pyöristyksen sisällä ratkeaa vasta käyttöpaikassa, joten sama
+ * muuttuja antaa saman tuloksen .md-containerin taustassa, pääsisällön
+ * täytteessä ja alatunnisteen täytteessä. */
+body {
+  --jyu-grid: 61rem;
+  --jyu-side: max(0px, 50% - (var(--jyu-rail) + var(--jyu-gap) + var(--jyu-grid)) / 2);
+  --jyu-levy-right: calc(100% - var(--jyu-side) - var(--jyu-toc));
+}
+
+@supports (width: round(50% + 1px, 4px)) {
+  body {
+    --jyu-side: round(down, max(0px, 50% - (var(--jyu-rail) + var(--jyu-gap) + var(--jyu-grid)) / 2), 4px);
     --jyu-levy-right: round(down, 100% - var(--jyu-side) - var(--jyu-toc), 4px);
+  }
+}
+
+/* Kapea teksti (lukuasetusten kytkin: header.html, fontmenu.js). Leveällä
+ * näytöllä palsta on 50–56 em ja rivillä yli sata merkkiä; kytkin kaventaa
+ * koko palstan 34 em:ään eli noin 70 merkkiin (WCAG 1.4.8: lukija voi
+ * valita enintään 80 merkin rivit). Myös koodi, taulukot ja laatikot
+ * kapenevat, jotta sivulla on yksi reuna; leveä koodi vierii lohkossaan.
+ *
+ * Kuten Wikipedian leveysvalinnassa, koko sivu kapenee: ruudukko on palstan
+ * (34 em marginaaleineen) ja sisällysluettelon levyinen, joten kisko, teksti
+ * ja luettelo ovat vierekkäin ja keskitys (--jyu-side) jakaa tyhjän tilan
+ * tasan reunoille. Jos ne eivät mahdu (kapea ikkuna, suuri teksti), kisko
+ * on reunassa ja palsta niin leveä kuin mahtuu. em on leipätekstin koko
+ * rem-yksiköissä (typography.css), jotta merkkimäärä pysyy samana tekstin
+ * kokoa vaihdettaessa. Ruudukossa on 4 px varaa, koska palstan oikea reuna
+ * pyöristetään alaspäin (--jyu-levy-right); ylimääräisen ottaa palstan
+ * vasen marginaali (alempana). Vain ruudulla; paperilla leveyden määrää
+ * arkki. */
+@media screen {
+  :root[data-jyu-narrow="on"] body {
+    --jyu-text-em: calc(0.75rem * var(--jyu-text-base) * var(--jyu-text-scale, 1));
+    --jyu-grid: calc(34 * var(--jyu-text-em) + 2 * var(--jyu-margin) - var(--jyu-gap) + var(--jyu-toc) + 4px);
+  }
+
+  :root[data-jyu-narrow="on"] .md-content__inner {
+    max-width: 34em;
+  }
+}
+
+/* Kapea teksti alle kiskon leveyksillä: teeman ruudukko (keskitetty, 61rem)
+ * kapenee palstan levyiseksi teeman marginaalein (0,8rem; luettelon
+ * puolella 1,2rem), 960 px:stä alkaen luettelon kanssa. Puhelimessa palsta
+ * on jo kapeampi eikä mikään muutu. */
+@media screen and (max-width: 59.9844em) {
+  :root[data-jyu-narrow="on"] .md-main__inner {
+    max-width: calc(34 * var(--jyu-text-em) + 1.6rem);
+  }
+}
+
+@media screen and (min-width: 60em) and (max-width: 73.7344em) {
+  :root[data-jyu-narrow="on"] .md-main__inner {
+    max-width: calc(34 * var(--jyu-text-em) + 2rem + var(--jyu-toc));
   }
 }
 
@@ -555,6 +615,12 @@ asciinema div.ap-wrapper div.ap-player {
     }
   }
 
+  /* Kapean tekstin kytkin vaihtaa asettelun kerralla (fontmenu.js): kisko
+   * ja levyn reuna liukuisivat, mutta palsta ja luettelo hyppäisivät. */
+  :root[data-jyu-still] :is(body, .md-sidebar--primary) {
+    transition: none;
+  }
+
   /* Levossa himmeä ja osoittimen alla tai kohdistettuna täysi, toisin
    * kuin teeman muut painikkeet (täysi, hover 0,7): kytkin on kurssin
    * nimen vieressä eikä saa kilpailla sen kanssa. */
@@ -687,6 +753,15 @@ asciinema div.ap-wrapper div.ap-player {
   [dir=ltr] .md-sidebar--secondary:not([hidden]) ~ .md-content > .md-content__inner {
     margin-right: var(--jyu-margin);
     margin-left: calc(var(--jyu-margin) - var(--jyu-gap));
+  }
+
+  /* Kapea teksti: palsta pysyy luettelon vieressä. Kun valikko piilotetaan,
+   * levy levenee kiskon paikalle, mutta 34 em:n palsta ei: vasen marginaali
+   * ottaa vapautuvan tilan, joten teksti ja luettelo eivät liiku. Sama
+   * marginaali ottaa ruudukon pyöristyksen jäännöksen. */
+  :root[data-jyu-narrow="on"] [dir=ltr] .md-sidebar--primary:not([hidden]) ~ .md-content > .md-content__inner,
+  :root[data-jyu-narrow="on"] [dir=ltr] .md-sidebar--secondary:not([hidden]) ~ .md-content > .md-content__inner {
+    margin-left: max(var(--jyu-margin) - var(--jyu-gap), 100% - 34em - var(--jyu-margin));
   }
 
   /* Sivun pohja (levy) ja sen reunaviivat yhtenä liukuvärinä pääsisällön
@@ -1011,8 +1086,10 @@ details:not([open]) :is(h1, h2, h3, h4, h5, h6):not(summary *) {
     margin: 0.1rem 0;
   }
 
+  /* Teeman laatikon paikka (ruudun ulkopuolella) kumotaan. Keskitys on
+   * tällä leveydellä nolla paitsi kapealla tekstillä (ks. --jyu-grid). */
   [dir=ltr] .md-sidebar--primary {
-    left: 0;
+    left: var(--jyu-side);
   }
 
   /* Ei transition: none, koska kiskolla on nyt oma häivytys (ylempänä),
